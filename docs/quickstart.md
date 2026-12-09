@@ -183,3 +183,22 @@ Authorization: Bearer <jwt>
 
 默认全量发送。工具上百时可在「AI 助手开关」里开启工具发现，
 模型先看名字、需要时再加载定义（开启后步数会自动提到 10）。
+
+**问：`python manage.py ai_tools` 报"库里没有超级管理员"？**
+
+先建一个：
+
+```bash
+python manage.py createsuperuser
+```
+
+这个命令要靠一个超管账号来推导"当前有哪些工具"。
+
+**问：`migrate` 之后 `ai_tools` 能看到工具，但调用报 `no such table`？**
+
+你的业务 app 还没生成迁移：
+
+```bash
+python manage.py makemigrations <your_app>
+python manage.py migrate
+```

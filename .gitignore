@@ -31,3 +31,7 @@ dist/
 # 基础安装验证用的临时环境
 .base-venv/
 .basecheck/
+
+# 快速开始验证用的临时项目
+.qs-venv/
+.qscheck/
