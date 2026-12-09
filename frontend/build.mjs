@@ -76,3 +76,13 @@ await mkdir(spaDir, { recursive: true })
 await bundle(here('spa/src/main.js'), spaDir + 'app.js')
 await concat([here('src/styles.css'), here('spa/src/styles.css')], spaDir + 'app.css')
 console.log('SPA 构建完成  ->', spaDir)
+
+// 前端产物要同步到 STATIC_ROOT，否则 DEBUG=0 时加载不到新文件
+try {
+  const { execFileSync } = await import('node:child_process')
+  execFileSync('../.venv/Scripts/python.exe', ['../manage.py', 'collectstatic', '--noinput'], {
+    stdio: 'inherit',
+  })
+} catch (err) {
+  console.warn('collectstatic 跳过：', err.message)
+}
