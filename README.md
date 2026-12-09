@@ -433,16 +433,43 @@ python manage.py eval_ai --keep     # 保留会话，可在 admin 里回看
 
 ## 命令
 
+### 日常运维
+
 ```bash
 python manage.py ai_tools --surface admin   # 看后台暴露了哪些工具
 python manage.py ai_tools --surface app     # 看业务端暴露了哪些
 python manage.py ai_tools --json            # OpenAI tools 格式
+python manage.py setup_roles --with-demo    # 建角色组 + 演示账号
+python manage.py backfill_history           # 给存量 IP 补变更流水
+```
+
+### 话题边界观察
+
+助手在 `SCOPE_GUARD=prompt` 下照常回答，但每次都会把判断写进
+`logs/scope.jsonl`（不拦截、只记录）。
+
+```bash
+python manage.py scope_report               # 越界样本 + 原因分布
+python manage.py scope_report --limit 50    # 多看一些样本
+python manage.py scope_report --all         # 连范围内的也列出来
+```
+
+看到正常问题被判成越界 → 补进 `evals/scope.json`（`in_scope: true`），
+跑 `python manage.py test ai_assistant.tests.ScopeCorpusTests` 验证规则是否修好。
+样本攒到百条且无误伤后，再把 `SCOPE_GUARD` 改成 `strict`。
+
+### 评测
+
+```bash
+python manage.py eval_ai                     # 13 道题，默认业务面
+python manage.py eval_ai --surface admin --user admin
+python manage.py eval_ai --keep              # 保留会话，便于在后台回看
 ```
 
 ## 测试
 
 ```bash
-python manage.py test          # 111 个用例
+python manage.py test          # 147 个用例
 cd frontend && npm install && npm run smoke && npm run smoke:spa
 ```
 
