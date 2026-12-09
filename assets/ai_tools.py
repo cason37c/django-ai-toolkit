@@ -398,3 +398,38 @@ for _spec in all_registered():
         if _spec.name.startswith(_prefix):
             _spec.data_target = _target
             break
+
+
+# ---------------------------------------------------------------------------
+# 约定式写法：普通函数 + @business_tool，参数 schema 自动生成
+# ---------------------------------------------------------------------------
+from ai_assistant.core.decorators import RiskLevel as _Risk, business_tool
+
+
+@business_tool(
+    title="IP 台账统计",
+    module="资产管理",
+    data_target="assets.ipaddress",
+)
+def asset_ip_stats(user, zone_id: int = 0):
+    """按区域统计 IP 台账：总数、已分配、保留、可用。
+
+    zone_id: 网络区域 ID，留空表示全部
+    """
+    ips = services.visible_ips(user)
+    if zone_id:
+        ips = ips.filter(subnet__zone_id=zone_id)
+
+    total = ips.count()
+    allocated = ips.filter(status="allocated").count()
+    reserved = ips.filter(status="reserved").count()
+    return {
+        "ok": True,
+        "data": {
+            "total": total,
+            "allocated": allocated,
+            "reserved": reserved,
+            "free_rows": total - allocated - reserved,
+        },
+        "message": f"共 {total} 条登记，已分配 {allocated}，保留 {reserved}",
+    }
