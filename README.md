@@ -1,5 +1,7 @@
 # Django AI 助手（ai_assistant）
 
+![CI](https://github.com/OWNER/django-ai-toolkit/actions/workflows/ci.yml/badge.svg)
+
 把任意 Django 项目变成"AI 能查、能操作"的系统：工具从项目里**自动推导**，写操作走
 人工确认，结果直接渲染成卡片而不是一段 Markdown。装到新项目只需要三步。
 
