@@ -676,7 +676,7 @@ class LoggingTests(TestCase):
             HTTP_AUTHORIZATION=f"Bearer {self.token}",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertRegex(response["X-AI-Trace-Id"], r"^[0-9a-f]{12}$")
+        self.assertRegex(response["X-Trace-Id"], r"^[0-9a-f]{12}$")
 
     def test_trace_id_echoed_from_request(self):
         response = self.client.get(
@@ -684,7 +684,7 @@ class LoggingTests(TestCase):
             HTTP_AUTHORIZATION=f"Bearer {self.token}",
             HTTP_X_AI_TRACE_ID="custom-trace-1",
         )
-        self.assertEqual(response["X-AI-Trace-Id"], "custom-trace-1")
+        self.assertEqual(response["X-Trace-Id"], "custom-trace-1")
 
 
 # ---------------------------------------------------------------------------

@@ -70,7 +70,8 @@ def _sse(generator, trace_id: str | None = None) -> StreamingHttpResponse:
     response = StreamingHttpResponse(stream(), content_type="text/event-stream")
     response["Cache-Control"] = "no-cache, no-transform"
     response["X-Accel-Buffering"] = "no"
-    response["X-AI-Trace-Id"] = trace_id
+    response["X-Trace-Id"] = trace_id
+    response["X-AI-Trace-Id"] = trace_id  # 兼容旧调用方
     return response
 
 

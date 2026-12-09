@@ -69,7 +69,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # 必须放在 AuthenticationMiddleware 之后：它要给日志带上 request.user
-    "ai_assistant.core.middleware.AITraceMiddleware",
+    "ai_assistant.core.middleware.TraceMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # 必须放在最后：它在响应阶段把助手面板注入到 admin 页面里。
