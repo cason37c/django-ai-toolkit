@@ -22,6 +22,9 @@ STOPWORDS = {
     "的", "了", "吗", "呢", "把", "给", "和", "在", "是",
 }
 
+# 纯 IP / CIDR 的问题里没有中文关键词，补上领域词，否则匹配不到任何工具
+IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?:/\d{1,2})?\b")
+
 # 写操作关键词：出现的工具加权，避免"分配 IP"被查询类工具抢走
 ACTION_HINTS = {"分配", "回收", "保留", "新建", "创建", "删除", "修改", "停用", "启用", "设置"}
 
@@ -29,6 +32,10 @@ ACTION_HINTS = {"分配", "回收", "保留", "新建", "创建", "删除", "修
 def tokenize(text: str) -> list[str]:
     text = (text or "").lower()
     tokens: list[str] = []
+
+    # 问题里出现 IP/CIDR 时补领域词，否则"10.20.1.1 是谁在用"匹配不到资产工具
+    if IPV4.search(text):
+        tokens.extend(["ip", "地址", "子网", "资产"])
 
     for word in _WORD.findall(text):
         if len(word) >= 2:

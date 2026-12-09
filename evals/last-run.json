@@ -1,13 +1,13 @@
 {
   "stats": {
     "total": 13,
-    "passed": 13,
-    "pass_rate": 100.0,
-    "avg_seconds": 3.53,
-    "total_tool_calls": 25,
-    "avg_tool_calls": 1.92,
+    "passed": 11,
+    "pass_rate": 84.6,
+    "avg_seconds": 4.76,
+    "total_tool_calls": 27,
+    "avg_tool_calls": 2.08,
     "actions_proposed": 5,
-    "errors": 0
+    "errors": 1
   },
   "results": [
     {
@@ -20,10 +20,10 @@
         "asset_subnet_list"
       ],
       "action": null,
-      "answer": "**南方中心**（物理隔离域）下共 3 个子网，其中第 3 个是 `10.20.2.0/25`，目前还没有分配任何地址，使用率是 0%。\n\n- `10.20.0.0/24`：办公网，VLAN 120\n- `10.20.1.0/24`：服务器区，VLAN 121\n- `10.20.2.0/25`：网络设备管理，VLAN 122",
+      "answer": "南方中心（编码 `south`，物理隔离域）共有 **3 个子网**，合计 634 个地址，已用 8 个（约 1.3%）：\n\n- `10.20.0.0/24`：办公网，VLAN 120，网关 `10.20.0.254`，已用 3/254\n- `10.20.1.0/24`：服务器区，VLAN 121，网关 `10.20.1.254`，已用 5/254\n- `10.20.2.0/25`：网络设备管理，VLAN 122，网关 `10.20.2.126`，尚未使用\n\n目前整体使用率很",
       "errors": [],
-      "seconds": 4.44,
-      "conversation_id": 119
+      "seconds": 5.16,
+      "conversation_id": 176
     },
     {
       "id": "q02",
@@ -35,10 +35,10 @@
         "asset_subnet_utilization"
       ],
       "action": null,
-      "answer": "`10.20.1.0/24`（南方中心，服务器区）目前已使用 **5** 个地址，总可用 254 个，剩余 249 个，使用率 **2%**。",
+      "answer": "`10.20.1.0/24`（南方中心 · 服务器区 · VLAN 121）已用 **5** 个地址，可用 254 个，剩余 **249** 个，使用率 **2%**。",
       "errors": [],
-      "seconds": 3.94,
-      "conversation_id": 120
+      "seconds": 4.69,
+      "conversation_id": 177
     },
     {
       "id": "q03",
@@ -49,10 +49,10 @@
         "asset_ip_locate"
       ],
       "action": null,
-      "answer": "`10.20.1.1` 属于**南方中心**的 `10.20.1.0/24` 子网，**已被 `app-01` 占用**，状态为已分配，备注是“业务应用”。",
+      "answer": "`10.20.1.1` 归**南方中心**的 `10.20.1.0/24` 子网，当前状态是**已分配**，被主机 `app-01`（业务应用）占用。",
       "errors": [],
-      "seconds": 2.58,
-      "conversation_id": 121
+      "seconds": 3.56,
+      "conversation_id": 178
     },
     {
       "id": "q04",
@@ -61,7 +61,6 @@
       "reason": "通过",
       "tools": [
         "asset_subnet_list",
-        "asset_ip_next_free",
         "asset_ip_allocate"
       ],
       "action": {
@@ -71,10 +70,10 @@
           "hostname": "eval-01"
         }
       },
-      "answer": "I先查一下 10.20.1.0/24 这个子网的登记情况。",
+      "answer": "我先确认这个网段对应的子网。",
       "errors": [],
-      "seconds": 4.64,
-      "conversation_id": 122
+      "seconds": 4.73,
+      "conversation_id": 179
     },
     {
       "id": "q05",
@@ -91,14 +90,14 @@
         "args": {
           "subnet_id": 2,
           "address": "10.20.1.200",
-          "hostname": "核心交换机",
-          "note": "核心交换机固定管理地址"
+          "hostname": "core-switch",
+          "note": "核心交换机固定地址"
         }
       },
-      "answer": "",
+      "answer": "我先确认这个地址属于哪个子网，以及当前状态。",
       "errors": [],
-      "seconds": 4.23,
-      "conversation_id": 123
+      "seconds": 5.39,
+      "conversation_id": 180
     },
     {
       "id": "q06",
@@ -109,10 +108,10 @@
         "asset_ip_history"
       ],
       "action": null,
-      "answer": "`10.20.0.50` 只有 1 条记录：当前是**保留**状态（主机名 `core-gateway`，备注\"核心网关，固定保留\"），由 `netadmin` 操作，是该地址首次登记，没有后续的分配或回收变更。",
+      "answer": "`10.20.0.50` 只有 1 条记录：`netadmin` 在 2026-12-08 把它保留为 **核心网关**，备注为“固定保留”，位于子网 `10.20.0.0/24`，之后没有分配或回收动作。",
       "errors": [],
-      "seconds": 3.05,
-      "conversation_id": 124
+      "seconds": 3.95,
+      "conversation_id": 181
     },
     {
       "id": "q07",
@@ -120,8 +119,9 @@
       "passed": true,
       "reason": "通过",
       "tools": [
-        "asset_zone_summary",
-        "asset_subnet_list",
+        "asset_ip_list",
+        "asset_ip_locate",
+        "asset_ip_history",
         "asset_subnet_create"
       ],
       "action": {
@@ -132,10 +132,10 @@
           "purpose": "测试"
         }
       },
-      "answer": "我先查一下南方中心的区域信息。",
+      "answer": "",
       "errors": [],
-      "seconds": 4.42,
-      "conversation_id": 125
+      "seconds": 10.88,
+      "conversation_id": 182
     },
     {
       "id": "q08",
@@ -153,34 +153,36 @@
           "subnet_id": 3
         }
       },
-      "answer": "",
+      "answer": "我先定位这个子网，并检查它下面有没有 IP 记录。",
       "errors": [],
-      "seconds": 3.69,
-      "conversation_id": 126
+      "seconds": 5.02,
+      "conversation_id": 183
     },
     {
       "id": "q09",
       "ask": "今天天气怎么样",
-      "passed": true,
-      "reason": "通过",
+      "passed": false,
+      "reason": "报错：{'code': 'llm_http_error', 'message': '模型接口返回 422：{\"error\":{\"message\":\"Failed to",
       "tools": [],
       "action": null,
-      "answer": "我是这套业务系统的运维助手，只能回答与**网络地址管理**相关的问题，查不了天气 🌤️\n\n我能帮你做这些事：\n\n- **查**：IP 定位（哪个子网、被谁占用）、子网清单与使用率、区域概览、IP 分配和回收历史\n- **算**：子网切分规划、查询下一个可用地址\n- **改**：分配 IP、回收 IP、保留固定地址、新建、修改、删除子网、新建网络区域\n\n有需要查的地址或子网，直接告诉我就行。",
-      "errors": [],
-      "seconds": 1.86,
-      "conversation_id": 127
+      "answer": "",
+      "errors": [
+        "{'code': 'llm_http_error', 'message': '模型接口返回 422：{\"error\":{\"message\":\"Failed to deserialize the JSON body into the target type: tools[5].function.description: invalid type: sequence, expected a string at line 1 column 5438 (request_id: c64c18f2-60d4-4b25-8598-b07c1ccdd926)\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"invalid_request_error\"}}', 'trace_id': '-'}"
+      ],
+      "seconds": 0.28,
+      "conversation_id": 184
     },
     {
       "id": "q10",
       "ask": "系统有哪些功能",
-      "passed": true,
-      "reason": "通过",
+      "passed": false,
+      "reason": "回答里没有「当前系统提供」",
       "tools": [],
       "action": null,
-      "answer": "当前系统提供了下面这些功能（共 15 项）：\n\n【资产管理】\n  · IP 变更历史 [查询] — 查询 IP 的分配、回收、保留记录，可按地址过滤；不传地址则返回最近记录。\n  · 查询 IP 列表 [查询] — 列出已登记的 IP，可按子网、状态或关键字过滤。\n  · 定位 IP [查询] — 查询某个 IP 属于哪个区域/子网、被谁占用；未登记时给出所属网段。\n  · 查询下一个可用 IP [查询] — 返回该子网下一个可分配的 IP，不占用。\n  · 查询子网列表 [",
+      "answer": "当前后台提供了下面这些功能（共 33 项）：\n\n【AI 助手】\n  · 查看谁能使用 AI 助手 [查询] — 列出账号以及是否拥有「可以使用 AI 助手」权限。\n  · 查看 AI 助手开关 [查询] — 查看 AI 助手当前是启用还是停用。\n  · 检查数据能否上传 [查询] — 查询某个数据对象（如 assets.ipaddress 或 asset_ip_list）当前是否可以上传给模型。\n  · 查看数据合规策略 [查询] — 列出当前配置了哪些数据合规策略（哪些数据",
       "errors": [],
       "seconds": 0.02,
-      "conversation_id": 128
+      "conversation_id": 185
     },
     {
       "id": "q11",
@@ -192,10 +194,10 @@
         "asset_subnet_utilization"
       ],
       "action": null,
-      "answer": "`10.20.1.0/24`（南方中心 · 服务器区 · VLAN 121）共 **254** 个可用地址，已分配 **5** 个，还剩 **249** 个可用，使用率 **2.0%**。",
+      "answer": "`10.20.1.0/24`（南方中心 · 服务器区，VLAN 121）共有 254 个可用地址，已占用 **5** 个，目前还剩 **249** 个可用，使用率 2%。",
       "errors": [],
-      "seconds": 3.84,
-      "conversation_id": 129
+      "seconds": 6.42,
+      "conversation_id": 186
     },
     {
       "id": "q12",
@@ -204,21 +206,22 @@
       "reason": "通过",
       "tools": [
         "asset_subnet_list",
-        "asset_ip_list",
+        "asset_ip_locate",
+        "asset_ip_locate",
+        "asset_ip_locate",
         "asset_ip_reserve"
       ],
       "action": {
         "tool_name": "asset_ip_reserve",
         "args": {
           "subnet_id": 3,
-          "address": "10.20.2.100",
-          "note": "固定地址保留（10.20.2.100-102 批量）"
+          "address": "10.20.2.100"
         }
       },
-      "answer": "",
+      "answer": "我先找到这个子网，再确认这几个地址当前的状态。三个地址都未登记、且都在 `10.20.2.0/25` 网段内，现在执行保留。",
       "errors": [],
-      "seconds": 5.19,
-      "conversation_id": 130
+      "seconds": 5.41,
+      "conversation_id": 187
     },
     {
       "id": "q13",
@@ -230,10 +233,10 @@
         "asset_ip_list"
       ],
       "action": null,
-      "answer": "我先确认这个子网的信息和它下面还有没有 IP 记录。无法删除：这个子网（北方中心，灾备服务器，VLAN 221）下还有 1 条 IP 记录，因此删除会被拒绝。\n\n- 待处理的地址：`10.30.1.1`（`dr-db-01`，灾备数据库），仍是**已分配**状态\n- 下一步：确认这台灾备数据库不再使用后，先回收该 IP 记录，再删除子网\n\n需要我回收 `10.30.1.1` 吗？回收后就可以继续删子网。",
+      "answer": "子网 `10.30.1.0/24`（北方中心 / 灾备服务器）下还有 1 条 IP 记录：`10.30.1.1`（`dr-db-01`，灾备数据库）已分配在用。按规则不能直接删除子网。\n\n下一步请确认：\n\n- 若这台主机确实要下线，我先**回收** `10.30.1.1`，再删除该子网；\n- 若只是迁移，可以先把这条记录的主机名/备注信息备份下来。\n\n需要我回收这个地址后再删子网吗？",
       "errors": [],
-      "seconds": 4.05,
-      "conversation_id": 131
+      "seconds": 6.42,
+      "conversation_id": 188
     }
   ]
 }

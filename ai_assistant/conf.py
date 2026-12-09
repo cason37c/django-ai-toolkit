@@ -36,7 +36,7 @@ DEFAULTS = {
     # 工具检索：工具数超过阈值时只发相关的 TOP_K 个给模型，控制 token 与选择准确率
     "TOOL_RETRIEVAL": {
         "ENABLED": True,
-        "THRESHOLD": 20,     # 超过这么多工具才启用
+        "THRESHOLD": 40,     # 超过这么多工具才启用（低于此值时行为不变）
         "TOP_K": 12,
         "ALWAYS": [],         # 每次都必带的工具名
     },
