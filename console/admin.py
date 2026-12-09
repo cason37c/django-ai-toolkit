@@ -21,7 +21,10 @@ class ConsoleUserChangeForm(UserChangeForm):
     use_assistant = forms.BooleanField(
         label="可以使用 AI 助手",
         required=False,
-        help_text="取消后该用户在业务端和后台都无法使用助手；超级管理员始终可用。",
+        help_text=(
+            "取消后该用户在业务端和后台都无法使用助手；超级管理员始终可用。"
+            "这是针对单个账号的权限，全局停用请到「AI 助手开关」页。"
+        ),
     )
 
     def __init__(self, *args, **kwargs):
