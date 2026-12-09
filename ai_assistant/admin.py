@@ -73,7 +73,25 @@ class MessageInline(UnfoldTabularInline):
 
 
 @admin.register(Conversation)
-class ConversationAdmin(UnfoldModelAdmin):
+
+
+class ReadonlyNoteMixin(UnfoldModelAdmin):
+    """只读详情页顶部加一句说明：这页是干什么的。"""
+
+    change_form_template = "admin/ai_assistant/readonly_change.html"
+    note_text = ""
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        extra_context = dict(extra_context or {})
+        extra_context["note"] = self.note_text
+        return super().change_view(request, object_id, form_url, extra_context)
+
+
+class ConversationAdmin(ReadonlyNoteMixin):
+    note_text = (
+        "这是你和 AI 的完整对话记录。每条助手消息下面列出它调用了哪些工具，"
+        "橙色「待确认」表示当时在等你点头，绿色「已执行」表示已经落库。"
+    )
     list_display = ("id", "title", "user", "message_count", "created_at", "updated_at")
     list_display_links = ("id", "title")
     list_filter = ("user",)
@@ -93,7 +111,11 @@ class ConversationAdmin(UnfoldModelAdmin):
 
 
 @admin.register(PendingAction)
-class PendingActionAdmin(UnfoldModelAdmin):
+class PendingActionAdmin(ReadonlyNoteMixin):
+    note_text = (
+        "AI 提出的写操作会先停在这里，等你确认后才真正执行；超过有效期会自动失效。"
+        "点进去可以看到它准备改什么，确认前不会动数据。"
+    )
     list_display = (
         "id",
         "tool_title",
@@ -125,7 +147,11 @@ class PendingActionAdmin(UnfoldModelAdmin):
 
 
 @admin.register(ToolAudit)
-class ToolAuditAdmin(UnfoldModelAdmin):
+class ToolAuditAdmin(ReadonlyNoteMixin):
+    note_text = (
+        "AI 每次工具调用的流水：工具名、入参、耗时、成功与否。"
+        "想搞清楚「它到底做了什么」，从这里查。"
+    )
     list_display = ("id", "tool_name", "kind", "user", "result_badge", "latency_ms", "created_at")
     list_display_links = ("id", "tool_name")
     list_filter = ("status", "kind", "created_at")
