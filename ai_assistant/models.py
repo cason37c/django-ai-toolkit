@@ -100,6 +100,12 @@ class PendingAction(models.Model):
         verbose_name="来源消息",
     )
     tool_call_id = models.CharField("调用 ID", max_length=64)
+    surface = models.CharField(
+        "来源面",
+        max_length=8,
+        default="admin",
+        help_text="这条动作是在哪个面发起的；恢复时按同一个面重建工具列表。",
+    )
     tool_name = models.CharField("工具名", max_length=128)
     title = models.CharField("操作标题", max_length=200, blank=True, default="")
     args = models.JSONField("参数", default=dict)

@@ -88,7 +88,9 @@ def build_system_prompt(user, specs, page_context: dict | None, surface: str = "
 7. 一句话能说清就别说三句。用户要的是结论，不是把数据从卡片里再抄一遍。
 8. 向用户解释时用业务语言，不要提"工具名""function call""JSON"这类实现细节。
 9. 用户问"你能做什么/有什么功能"时，按能力范围分类概括回答。
-11. 只处理本系统相关的问题。被问到无关内容（闲聊、数学题、写文章、通用知识）时，
+11. 始终使用用户提问所用的语言回答。用户用中文时，包括中间的过渡句也用中文，
+    不要出现「I'll check that first」这类混杂表述。
+12. 只处理本系统相关的问题。被问到无关内容（闲聊、数学题、写文章、通用知识）时，
     用一句话说明这不在职责范围并给出一个你能做的事，**不要展开回答**。
 10. 回答用轻量 Markdown，界面会渲染：要点用「- 」开头的无序列表，关键词用 **粗体**，
     字段名/命令/地址用 `行内代码`。**不要**用标题（#）、不要表格、不要代码块、
@@ -277,9 +279,14 @@ def resume_after_action(
     pending: PendingAction,
     approved: bool,
     note: str = "",
-    surface: str = "admin",
+    surface: str | None = None,
 ) -> Generator[dict, None, None]:
-    """用户点了确认/取消之后，把结果喂回模型继续这一轮。"""
+    """用户点了确认/取消之后，把结果喂回模型继续这一轮。
+
+    surface 不传时沿用动作创建时记录的面——否则业务面发起的动作会在恢复时
+    被当成后台面，非 staff 用户拿到空工具列表而失败。
+    """
+    surface = surface or getattr(pending, "surface", None) or "admin"
     spec = next(
         (s for s in build_tools(build_request(user), surface) if s.name == pending.tool_name),
         None,
@@ -428,7 +435,7 @@ def _run_loop(conversation: Conversation, user, surface: str = "admin") -> Gener
             return
 
         paused = yield from _handle_tool_calls(
-            conversation, user, assistant_message, tool_calls, specs_by_name
+            conversation, user, assistant_message, tool_calls, specs_by_name, surface=surface
         )
         if discovery_on:
             for name in drain_activated():
@@ -480,6 +487,7 @@ def _handle_tool_calls(
     assistant_message: Message,
     tool_calls: list[dict],
     specs_by_name: dict,
+    surface: str = "admin",
 ) -> Generator[dict, None, bool]:
     """返回 True 表示本轮因等待确认而挂起。"""
     results: list[tuple[str, dict]] = []
@@ -536,6 +544,7 @@ def _handle_tool_calls(
                 args=args,
                 deferred_calls=deferred,
                 risk=spec.risk.value,
+                surface=surface,
                 expires_at=timezone.now()
                 + timedelta(seconds=ai_settings()["PENDING_ACTION_TTL"]),
             )
