@@ -379,7 +379,7 @@ assets/
 2026-12-08 10:54:34.223 INFO  [ffec7743905f] ai_assistant.core.llm  llm.response elapsed_ms=1405 first_token_ms=686 content_len=207
 ```
 
-- trace id 写进响应头 `X-Trace-Id`（旧名 `X-AI-Trace-Id` 仍可传入），SSE 的 `meta` / `error` 里也带
+- trace id 写进响应头 `X-Trace-Id`，SSE 的 `meta` / `error` 里也带
 - 不记对话正文（只记长度）、不记参数值（只记 key）、命中敏感词打码
 - `AI_LOG_LEVEL`（默认 INFO）、`AI_LOG_FILE`（填了才落文件，5MB 轮转）
 
