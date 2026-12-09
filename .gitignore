@@ -41,3 +41,6 @@ examples/minimal/db.sqlite3
 
 # 本地基础安装验证环境
 .ci2-venv/
+
+# 部署密钥（不提交）
+.ssh/
