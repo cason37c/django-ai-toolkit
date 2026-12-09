@@ -101,7 +101,11 @@ def build_system_prompt(user, specs, page_context: dict | None, surface: str = "
 def build_messages(conversation: Conversation, system_prompt: str) -> list[dict]:
     limit = ai_settings()["HISTORY_MESSAGES"]
     # 在数据库层截断，避免会话变长后每步全量载入
-    rows = list(conversation.messages.order_by("-id")[:limit])
+    rows = list(
+        conversation.messages.only(
+            "id", "role", "content", "tool_calls", "tool_call_id"
+        ).order_by("-id")[:limit]
+    )
     rows.reverse()
     start = 0
     while start < len(rows) and rows[start].role == "tool":
