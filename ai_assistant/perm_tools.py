@@ -88,7 +88,10 @@ def set_access(ctx) -> dict:
 register_tool(
     name="assistant_access_set",
     title="设置谁能使用 AI 助手",
-    description="给某个账号开启或关闭「可以使用 AI 助手」权限。属于写操作。",
+    description=(
+        "关闭或开启某个账号的 AI 助手权限。用户说「不让张三用助手」"
+        "「给李四开通 AI」时用这个工具。属于写操作。",
+    ),
     kind=ToolKind.ACTION,
     module=MODULE,
     surface=("admin",),
