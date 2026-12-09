@@ -302,7 +302,6 @@ class DataPolicyForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         target = cleaned.get("target")
-        fields = cleaned.get("masked_fields") or []
         if not target:
             return cleaned
 
@@ -320,14 +319,13 @@ class DataPolicyForm(forms.ModelForm):
             unknown = [name for name in fields if name not in valid]
             if unknown:
                 raise forms.ValidationError(f"这些字段不属于 {item['name']}：{', '.join(unknown)}")
-        cleaned["masked_fields"] = list(fields)
         return cleaned
 
 
 @admin.register(DataPolicy)
 class DataPolicyAdmin(UnfoldModelAdmin):
     form = DataPolicyForm
-    list_display = ("target_label", "mode", "masked_fields_display", "is_active", "updated_at")
+    list_display = ("target_label", "mode", "is_active", "updated_at")
     list_filter = ("mode", "is_active")
     search_fields = ("target", "note")
     list_editable = ("is_active",)
@@ -350,7 +348,6 @@ class DataPolicyAdmin(UnfoldModelAdmin):
         # 否则会把助手创建的 deny 策略静默降级
         if not change and not obj.field_rules.exists():
             obj.mode = "allow"
-            obj.masked_fields = []
         super().save_model(request, obj, form, change)
 
     def save_related(self, request, form, formsets, change):
@@ -397,10 +394,6 @@ class DataPolicyAdmin(UnfoldModelAdmin):
         from .compliance_tools import resolve_target
         item = resolve_target(obj.target)
         return item["name"] if item else obj.target
-
-    @admin.display(description="脱敏字段")
-    def masked_fields_display(self, obj):
-        return "、".join(obj.masked_fields or []) or "—"
 
     def _superuser_only(self, request) -> bool:
         return bool(request.user.is_active and request.user.is_superuser)

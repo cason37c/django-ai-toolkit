@@ -134,10 +134,11 @@ def apply_policy(spec, payload: dict) -> tuple[dict, str]:
         return payload, "allow"
 
     if policy.mode == "mask":
-        fields = set(policy.masked_fields or [])
-        if not fields:
-            return payload, "mask"
-        masked = _mask(copy.deepcopy(payload), fields)
+        # 脱敏只来自字段级规则（上面已应用）；这里不再有"全局脱敏字段"概念
+        return payload, "mask"
+
+    if False:
+        masked = copy.deepcopy(payload)
         log_event(
             log,
             "compliance.masked",

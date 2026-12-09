@@ -12,6 +12,23 @@ from .models import DataPolicy
 MODULE = "AI 助手"
 
 
+def _field_rules(policy) -> list[dict]:
+    if not getattr(policy, "pk", None):
+        return []
+    return [
+        {"field": row.field, "mode": row.mode}
+        for row in policy.field_rules.all()
+        if row.mode != "allow"
+    ]
+
+
+def _rule_summary(policy) -> str:
+    rules = _field_rules(policy)
+    if not rules:
+        return "—"
+    return "、".join(f"{r['field']}({r['mode']})" for r in rules)
+
+
 def _is_superuser(request) -> bool:
     user = getattr(request, "user", None)
     return bool(user and user.is_active and user.is_superuser)
@@ -22,7 +39,7 @@ def _policy_row(policy: DataPolicy) -> dict:
         "id": policy.pk,
         "target": policy.target,
         "mode": policy.get_mode_display(),
-        "masked_fields": "、".join(policy.masked_fields or []) or "—",
+        "fields": _rule_summary(policy),
         "is_active": "是" if policy.is_active else "否",
         "note": policy.note,
         "__str__": policy.target,
@@ -38,7 +55,7 @@ def list_policies(ctx) -> dict:
         "ok": True,
         "data": {
             "count": len(rows),
-            "columns": ["target", "mode", "masked_fields", "is_active", "note"],
+            "columns": ["target", "mode", "fields", "is_active", "note"],
             "results": rows,
         },
         "message": f"共 {len(rows)} 条策略" if rows else "还没有配置任何合规策略",
@@ -108,7 +125,7 @@ def check_policy(ctx) -> dict:
                     "target": target,
                     "mode": "allow",
                     "mode_label": "允许上传",
-                    "masked_fields": [],
+                    "fields": [],
                     "matched_policy": policy.target,
                     "source": source,
                     "is_active": False,
@@ -138,7 +155,7 @@ def check_policy(ctx) -> dict:
             "target": target,
             "mode": policy.mode,
             "mode_label": policy.get_mode_display(),
-            "masked_fields": policy.masked_fields or [],
+            "fields": _field_rules(policy),
             "matched_policy": policy.target,
             "source": source,
             "is_active": True,
@@ -203,8 +220,18 @@ def set_policy(ctx) -> dict:
 
     policy, created = DataPolicy.objects.update_or_create(
         target=target,
-        defaults={"mode": mode, "masked_fields": list(fields), "note": note, "is_active": True},
+        defaults={"mode": mode, "note": note, "is_active": True},
     )
+    if mode == "mask":
+        from .models import FieldPolicy
+
+        for name in fields:
+            FieldPolicy.objects.update_or_create(
+                policy=policy,
+                field=name,
+                defaults={"target": target, "mode": "mask"},
+            )
+
     action = "新建" if created else "更新"
     return {
         "ok": True,
@@ -218,7 +245,7 @@ register_tool(
     title="设置数据合规策略",
     description=(
         "为某个数据对象设置上传策略：allow=允许上传，mask=脱敏后上传，deny=禁止上传。"
-        "mask 需要同时给出 masked_fields。属于高危写操作，需要超级管理员确认。"
+        "mask 表示按字段脱敏，需要用 masked_fields 指定哪些字段。属于高危写操作，需要超级管理员确认。"
     ),
     kind=ToolKind.ACTION,
     module=MODULE,

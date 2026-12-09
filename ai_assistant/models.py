@@ -249,12 +249,6 @@ class DataPolicy(models.Model):
         help_text="模型标签（如 assets.ipaddress）或工具名（如 asset_ip_list）；工具名优先",
     )
     mode = models.CharField("策略", max_length=8, choices=MODE_CHOICES, default="mask")
-    masked_fields = models.JSONField(
-        "脱敏字段",
-        default=list,
-        blank=True,
-        help_text='模式为「脱敏后上传」时生效，例如 ["hostname", "note"]',
-    )
     note = models.CharField("说明", max_length=200, blank=True, default="")
     is_active = models.BooleanField("启用", default=True)
     updated_at = models.DateTimeField("更新时间", auto_now=True)

@@ -791,11 +791,10 @@ class DataPolicyTests(TestCase):
         return execute(self.specs[name], args or {}, self.user)
 
     def test_mask_policy_hits_llm_payload_only(self):
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
-        DataPolicy.objects.create(
-            target="asset_ip_list", mode="mask", masked_fields=["hostname"]
-        )
+        policy = DataPolicy.objects.create(target="asset_ip_list", mode="mask")
+        FieldPolicy.objects.create(policy=policy, target="asset_ip_list", field="hostname", mode="mask")
         result = self._run("asset_ip_list")
 
         self.assertTrue(result.ok)
@@ -807,7 +806,7 @@ class DataPolicyTests(TestCase):
         self.assertIn("app-01", raw_hosts)
 
     def test_deny_policy_hides_all_rows(self):
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
         DataPolicy.objects.create(target="assets.ipaddress", mode="deny")
         result = self._run("asset_ip_list")
@@ -818,7 +817,7 @@ class DataPolicyTests(TestCase):
         self.assertIn("app-01", [r["hostname"] for r in result.payload["data"]["rows"]])
 
     def test_tool_level_overrides_model_level(self):
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
         DataPolicy.objects.create(target="assets.ipaddress", mode="deny")
         DataPolicy.objects.create(target="asset_ip_list", mode="allow")
@@ -828,7 +827,7 @@ class DataPolicyTests(TestCase):
         self.assertIn("app-01", [r["hostname"] for r in result.llm_payload["data"]["rows"]])
 
     def test_inactive_policy_ignored(self):
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
         DataPolicy.objects.create(target="assets.ipaddress", mode="deny", is_active=False)
         result = self._run("asset_ip_list")
@@ -901,7 +900,7 @@ class ComplianceToolTests(TestCase):
         self.assertIn("compliance_set_policy", self.specs)
 
     def test_list_returns_policies(self):
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
         DataPolicy.objects.create(target="assets.ipaddress", mode="deny")
         result = self._run("compliance_list_policies", {})
@@ -910,16 +909,17 @@ class ComplianceToolTests(TestCase):
         self.assertIn("assets.ipaddress", targets)
 
     def test_check_falls_back_to_model_level(self):
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
-        DataPolicy.objects.create(target="assets.ipaddress", mode="mask", masked_fields=["note"])
+        policy = DataPolicy.objects.create(target="assets.ipaddress", mode="mask")
+        FieldPolicy.objects.create(policy=policy, target="assets.ipaddress", field="note", mode="mask")
         result = self._run("compliance_check_policy", {"target": "asset_ip_list"})
         self.assertTrue(result.ok)
         self.assertEqual(result.payload["data"]["mode"], "mask")
         self.assertEqual(result.payload["data"]["source"], "模型级")
 
     def test_check_ignores_inactive_policy(self):
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
         DataPolicy.objects.create(target="assets.ipaddress", mode="deny", is_active=False)
         result = self._run("compliance_check_policy", {"target": "assets.ipaddress"})
@@ -927,7 +927,7 @@ class ComplianceToolTests(TestCase):
         self.assertFalse(result.payload["data"]["is_active"])
 
     def test_set_policy_creates_and_updates(self):
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
         result = self._run(
             "compliance_set_policy",
@@ -936,7 +936,7 @@ class ComplianceToolTests(TestCase):
         self.assertTrue(result.ok)
         policy = DataPolicy.objects.get(target="assets.ipaddress")
         self.assertEqual(policy.mode, "mask")
-        self.assertEqual(policy.masked_fields, ["hostname"])
+        self.assertEqual(policy.field_rules.get(field="hostname").mode, "mask")
 
         self._run(
             "compliance_set_policy",
@@ -950,7 +950,7 @@ class ComplianceToolTests(TestCase):
         from django.test import RequestFactory
 
         from ai_assistant.core.executor import execute
-        from ai_assistant.models import DataPolicy
+        from ai_assistant.models import DataPolicy, FieldPolicy
 
         User = get_user_model()
         staff = User.objects.create_user("staff2", "", "pwd-123456", is_staff=True)
