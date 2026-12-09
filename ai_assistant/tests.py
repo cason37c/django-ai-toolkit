@@ -1421,3 +1421,24 @@ class TestingHelperTests(TestCase):
         caps = capability_names(user, "app")
         self.assertTrue(caps)
         self.assertFalse(caps & {"list_tools", "find_tools", "describe_tool"})
+
+
+class CoreToolsConfigTests(TestCase):
+    """核心工具清单也应从后台配置。"""
+
+    def test_core_tools_from_admin(self):
+        from ai_assistant.conf import ai_settings
+        from ai_assistant.models import AssistantState
+
+        state = AssistantState.get_solo()
+        snapshot = (state.tool_discovery_enabled, state.core_tools)
+        try:
+            state.tool_discovery_enabled = True
+            state.core_tools = "asset_subnet_list, asset_ip_locate"
+            state.save()
+
+            core = ai_settings()["TOOL_DISCOVERY"]["CORE"]
+            self.assertEqual(core, ["asset_subnet_list", "asset_ip_locate"])
+        finally:
+            state.tool_discovery_enabled, state.core_tools = snapshot
+            state.save()

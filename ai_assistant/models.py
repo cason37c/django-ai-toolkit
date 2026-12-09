@@ -303,6 +303,14 @@ class AssistantState(models.Model):
         help_text="开启后模型先看到 list/find/describe 三个元工具，需要时再加载具体工具定义。"
         "工具很多（上百个）时才建议开启；开启后请同时把最大步数调大。",
     )
+    core_tools = models.CharField(
+        "始终加载的工具",
+        max_length=500,
+        blank=True,
+        default="",
+        help_text="开启工具发现时，这些工具会直接加载，不用模型去搜。"
+        "填工具名，英文逗号分隔，例如 asset_subnet_list, asset_ip_locate",
+    )
     max_steps = models.PositiveSmallIntegerField(
         "单轮最大步数",
         default=6,

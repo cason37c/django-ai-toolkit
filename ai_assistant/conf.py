@@ -86,9 +86,14 @@ def _db_overrides() -> dict:
     if state is not None:
         # 运行参数也以后台为准
         value["MAX_STEPS"] = state.max_steps
+        core = [
+            name.strip()
+            for name in (state.core_tools or "").split(",")
+            if name.strip()
+        ]
         value["TOOL_DISCOVERY"] = {
             "ENABLED": state.tool_discovery_enabled,
-            "CORE": (DEFAULTS["TOOL_DISCOVERY"] or {}).get("CORE", []),
+            "CORE": core or (DEFAULTS["TOOL_DISCOVERY"] or {}).get("CORE", []),
         }
     _CACHE["overrides"] = (now + _TTL, value)
     return value

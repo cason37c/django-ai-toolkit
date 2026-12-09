@@ -483,7 +483,7 @@ class AssistantStateAdmin(UnfoldModelAdmin):
         (
             "运行参数",
             {
-                "fields": ("tool_discovery_enabled", "max_steps"),
+                "fields": ("tool_discovery_enabled", "core_tools", "max_steps"),
                 "description": (
                     "调优用的参数，不影响开关。开启工具发现后步数会自动提高到 10，"
                     "因为每次交互要多做两次元工具调用。"
