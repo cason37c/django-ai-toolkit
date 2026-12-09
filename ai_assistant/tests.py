@@ -777,14 +777,12 @@ class DataPolicyTests(TestCase):
 
         from ai_assistant.core.executor import build_request
         from ai_assistant.core.providers import build_tools
-        from assets.models import IpAddress, NetworkZone, Subnet
+        from testapp.models import Widget
 
         User = get_user_model()
         self.user = User.objects.create_superuser("root", "root@example.com", "pwd-123456")
-        zone = NetworkZone.objects.create(name="南方中心", code="south")
-        subnet = Subnet.objects.create(zone=zone, cidr="10.20.0.0/24", gateway="10.20.0.254")
-        subnet.allocate(hostname="app-01", note="内部备注")
-        subnet.allocate(hostname="app-02")
+        Widget.objects.create(name="app-01", hostname="app-01", note="内部备注")
+        Widget.objects.create(name="app-02", hostname="app-02")
 
         self.specs = {s.name: s for s in build_tools(build_request(self.user), "app")}
         self.client = Client()
@@ -798,44 +796,46 @@ class DataPolicyTests(TestCase):
     def test_mask_policy_hits_llm_payload_only(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        policy = DataPolicy.objects.create(target="asset_ip_list", mode="mask")
-        FieldPolicy.objects.create(policy=policy, target="asset_ip_list", field="hostname", mode="mask")
-        result = self._run("asset_ip_list")
+        policy = DataPolicy.objects.create(target="testapp.widget", mode="mask")
+        FieldPolicy.objects.create(
+            policy=policy, target="testapp.widget", field="hostname", mode="mask"
+        )
+        result = self._run("widget_list")
 
         self.assertTrue(result.ok)
         # 模型看到的被脱敏
-        llm_hosts = [row["hostname"] for row in result.llm_payload["data"]["rows"]]
+        llm_hosts = [row["hostname"] for row in result.llm_payload["data"]]
         self.assertEqual(set(llm_hosts), {"***"})
         # 界面/审计仍是原文
-        raw_hosts = [row["hostname"] for row in result.payload["data"]["rows"]]
+        raw_hosts = [row["hostname"] for row in result.payload["data"]]
         self.assertIn("app-01", raw_hosts)
 
     def test_deny_policy_hides_all_rows(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        DataPolicy.objects.create(target="assets.ipaddress", mode="deny")
-        result = self._run("asset_ip_list")
+        DataPolicy.objects.create(target="testapp.widget", mode="deny")
+        result = self._run("widget_list")
 
         self.assertTrue(result.llm_payload["redacted"])
-        self.assertNotIn("rows", result.llm_payload)
+        self.assertNotIn("data", result.llm_payload)
         self.assertIn("合规", result.llm_payload["notice"])
-        self.assertIn("app-01", [r["hostname"] for r in result.payload["data"]["rows"]])
+        self.assertIn("app-01", [r["hostname"] for r in result.payload["data"]])
 
     def test_tool_level_overrides_model_level(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        DataPolicy.objects.create(target="assets.ipaddress", mode="deny")
-        DataPolicy.objects.create(target="asset_ip_list", mode="allow")
+        DataPolicy.objects.create(target="testapp.widget", mode="deny")
+        DataPolicy.objects.create(target="widget_list", mode="allow")
 
-        result = self._run("asset_ip_list")
+        result = self._run("widget_list")
         self.assertNotIn("redacted", result.llm_payload)
-        self.assertIn("app-01", [r["hostname"] for r in result.llm_payload["data"]["rows"]])
+        self.assertIn("app-01", [r["hostname"] for r in result.llm_payload["data"]])
 
     def test_inactive_policy_ignored(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        DataPolicy.objects.create(target="assets.ipaddress", mode="deny", is_active=False)
-        result = self._run("asset_ip_list")
+        DataPolicy.objects.create(target="testapp.widget", mode="deny", is_active=False)
+        result = self._run("widget_list")
         self.assertNotIn("redacted", result.llm_payload)
 
     def test_policy_admin_is_superuser_only(self):
@@ -907,18 +907,18 @@ class ComplianceToolTests(TestCase):
     def test_list_returns_policies(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        DataPolicy.objects.create(target="assets.ipaddress", mode="deny")
+        DataPolicy.objects.create(target="testapp.widget", mode="deny")
         result = self._run("compliance_list_policies", {})
         self.assertTrue(result.ok)
         targets = [row["target"] for row in result.payload["data"]["results"]]
-        self.assertIn("assets.ipaddress", targets)
+        self.assertIn("testapp.widget", targets)
 
     def test_check_falls_back_to_model_level(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        policy = DataPolicy.objects.create(target="assets.ipaddress", mode="mask")
-        FieldPolicy.objects.create(policy=policy, target="assets.ipaddress", field="note", mode="mask")
-        result = self._run("compliance_check_policy", {"target": "asset_ip_list"})
+        policy = DataPolicy.objects.create(target="testapp.widget", mode="mask")
+        FieldPolicy.objects.create(policy=policy, target="testapp.widget", field="note", mode="mask")
+        result = self._run("compliance_check_policy", {"target": "widget_list"})
         self.assertTrue(result.ok)
         self.assertEqual(result.payload["data"]["mode"], "mask")
         self.assertEqual(result.payload["data"]["source"], "模型级")
@@ -926,8 +926,8 @@ class ComplianceToolTests(TestCase):
     def test_check_ignores_inactive_policy(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        DataPolicy.objects.create(target="assets.ipaddress", mode="deny", is_active=False)
-        result = self._run("compliance_check_policy", {"target": "assets.ipaddress"})
+        DataPolicy.objects.create(target="testapp.widget", mode="deny", is_active=False)
+        result = self._run("compliance_check_policy", {"target": "testapp.widget"})
         self.assertEqual(result.payload["data"]["mode"], "allow")
         self.assertFalse(result.payload["data"]["is_active"])
 
@@ -936,16 +936,16 @@ class ComplianceToolTests(TestCase):
 
         result = self._run(
             "compliance_set_policy",
-            {"target": "assets.ipaddress", "mode": "mask", "masked_fields": ["hostname"]},
+            {"target": "testapp.widget", "mode": "mask", "masked_fields": ["hostname"]},
         )
         self.assertTrue(result.ok)
-        policy = DataPolicy.objects.get(target="assets.ipaddress")
+        policy = DataPolicy.objects.get(target="testapp.widget")
         self.assertEqual(policy.mode, "mask")
         self.assertEqual(policy.field_rules.get(field="hostname").mode, "mask")
 
         self._run(
             "compliance_set_policy",
-            {"target": "assets.ipaddress", "mode": "deny"},
+            {"target": "testapp.widget", "mode": "deny"},
         )
         policy.refresh_from_db()
         self.assertEqual(policy.mode, "deny")
@@ -979,14 +979,15 @@ class ComplianceOrderTests(TestCase):
 
         User = get_user_model()
         self.admin = User.objects.create_superuser("root", "root@example.com", "pwd-123456")
-        self.specs = {s.name: s for s in build_tools(build_request(self.admin), "admin")}
+        # 测试工具都在业务面
+        self.specs = {s.name: s for s in build_tools(build_request(self.admin), "app")}
+        # 合规管理工具只在后台面
+        self.admin_specs = {s.name: s for s in build_tools(build_request(self.admin), "admin")}
 
-        from assets.models import NetworkZone, Subnet
+        from testapp.models import Widget
 
-        zone = NetworkZone.objects.create(name="南方中心", code="south")
-        subnet = Subnet.objects.create(zone=zone, cidr="10.20.0.0/24", gateway="10.20.0.254")
-        subnet.allocate(hostname="app-01")
-        subnet.allocate(hostname="app-02")
+        Widget.objects.create(name="app-01", hostname="app-01")
+        Widget.objects.create(name="app-02", hostname="app-02")
 
     def _run(self, name, args=None):
         from ai_assistant.core.executor import execute
@@ -996,35 +997,37 @@ class ComplianceOrderTests(TestCase):
     def test_deny_wins_over_field_rules(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        policy = DataPolicy.objects.create(target="assets.ipaddress", mode="deny")
-        FieldPolicy.objects.create(policy=policy, target="assets.ipaddress", field="hostname", mode="mask")
+        policy = DataPolicy.objects.create(target="testapp.widget", mode="deny")
+        FieldPolicy.objects.create(policy=policy, target="testapp.widget", field="hostname", mode="mask")
 
-        result = self._run("asset_ip_list")
+        result = self._run("widget_list")
         self.assertTrue(result.llm_payload.get("redacted"), "deny 应该压过字段规则")
 
     def test_inactive_policy_disables_field_rules(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        policy = DataPolicy.objects.create(target="assets.ipaddress", mode="allow", is_active=False)
-        FieldPolicy.objects.create(policy=policy, target="assets.ipaddress", field="hostname", mode="deny")
+        policy = DataPolicy.objects.create(target="testapp.widget", mode="allow", is_active=False)
+        FieldPolicy.objects.create(policy=policy, target="testapp.widget", field="hostname", mode="deny")
 
-        result = self._run("asset_ip_list")
-        hosts = [row["hostname"] for row in result.llm_payload["data"]["rows"]]
+        result = self._run("widget_list")
+        hosts = [row["hostname"] for row in result.llm_payload["data"]]
         self.assertNotIn("[已屏蔽]", hosts, "策略停用后字段规则不应生效")
 
     def test_active_field_rule_denies_with_placeholder(self):
         from ai_assistant.models import DataPolicy, FieldPolicy
 
-        policy = DataPolicy.objects.create(target="assets.ipaddress", mode="allow")
-        FieldPolicy.objects.create(policy=policy, target="assets.ipaddress", field="hostname", mode="deny")
+        policy = DataPolicy.objects.create(target="testapp.widget", mode="allow")
+        FieldPolicy.objects.create(policy=policy, target="testapp.widget", field="hostname", mode="deny")
 
-        result = self._run("asset_ip_list")
-        hosts = [row["hostname"] for row in result.llm_payload["data"]["rows"]]
+        result = self._run("widget_list")
+        hosts = [row["hostname"] for row in result.llm_payload["data"]]
         self.assertTrue(hosts)
         self.assertEqual(set(hosts), {"[已屏蔽]"})
 
     def test_keyword_filter_does_not_crash(self):
-        result = self._run("compliance_list_targets", {"keyword": "IP"})
+        from ai_assistant.core.executor import execute
+
+        result = execute(self.admin_specs["compliance_list_targets"], {"keyword": "IP"}, self.admin)
         self.assertTrue(result.ok, result.payload)
 
 
@@ -1044,7 +1047,7 @@ class DanglingToolCallTests(TestCase):
             role="assistant",
             content="",
             tool_calls=[{"id": "call_1", "type": "function",
-                         "function": {"name": "asset_ip_list", "arguments": "{}"}}],
+                         "function": {"name": "widget_list", "arguments": "{}"}}],
         )
         messages = build_messages(conversation, "sys")
         tool_messages = [m for m in messages if m["role"] == "tool"]
@@ -1416,7 +1419,7 @@ class TestingHelperTests(TestCase):
 
         user = get_user_model().objects.create_superuser("u7", "", "pwd-123456")
         names = tool_names(user, "app")
-        self.assertIn("asset_ip_list", names)
+        self.assertIn("widget_list", names)
 
         caps = capability_names(user, "app")
         self.assertTrue(caps)

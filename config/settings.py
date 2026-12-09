@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "ai_assistant",
     "assets",
+    "testapp",
     "console",
     "webapp",
 ]
