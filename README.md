@@ -9,6 +9,8 @@
 
 ## 两种使用面（surface）
 
+> 新增能力的标准写法见 [docs/ai-capability-model.md](docs/ai-capability-model.md)。
+
 | surface | 谁用 | 工具从哪来 | 鉴权 |
 |---|---|---|---|
 | `admin` | 后台管理员（`is_staff`） | `admin.site` 自动推导 + `register_tool(..., surface=("app","admin"))` | Admin session → `/bootstrap/` 换 JWT |
