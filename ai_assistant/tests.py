@@ -1317,14 +1317,24 @@ class ToolDiscoveryTests(TestCase):
         self.user = User.objects.create_superuser("u5", "", "pwd-123456")
 
         # 元工具只在开启工具发现时才对模型可见
-        cfg = dict(settings.AI_ASSISTANT)
-        cfg["TOOL_DISCOVERY"] = {"ENABLED": True, "CORE": []}
-        self._override = override_settings(AI_ASSISTANT=cfg)
-        self._override.enable()
-        self.addCleanup(self._override.disable)
+        # 后台数据库值优先于 settings，所以直接改 AssistantState
+        from ai_assistant.models import AssistantState
+
+        state = AssistantState.get_solo()
+        state.tool_discovery_enabled = True
+        state.save()
+        self.addCleanup(self._reset_state)
 
         self.specs = build_tools(build_request(self.user), "app")
         self.by_name = {spec.name: spec for spec in self.specs}
+
+    def _reset_state(self):
+        from ai_assistant.models import AssistantState
+
+        state = AssistantState.get_solo()
+        state.tool_discovery_enabled = False
+        state.max_steps = 6
+        state.save()
 
     def _call(self, name, args):
         from ai_assistant.core.discovery import set_pool
