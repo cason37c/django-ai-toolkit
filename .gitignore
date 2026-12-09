@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.sqlite3
+db.sqlite3
+staticfiles/
+logs/
+data/
+.env
+.venv/
+venv/
+
+# 前端依赖与本地缓存
+frontend/node_modules/
+frontend/.npm-cache/
+frontend/package-lock.json
+
+# 说明：ai_assistant/static/ai_assistant/panel/ 下的产物是提交进仓库的，
+# 这样部署端不需要 Node 工具链。
+.idea/
+*.lock
+.git/

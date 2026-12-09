@@ -1,0 +1,70 @@
+<script setup>
+import { computed, ref } from 'vue'
+
+const props = defineProps({
+  action: { type: Object, required: true },
+  disabled: { type: Boolean, default: false },
+})
+const emit = defineEmits(['decide'])
+
+const decided = ref(false)
+
+const labelMap = computed(() => {
+  const map = {}
+  for (const field of props.action.fields || []) {
+    map[field.key] = field.label
+  }
+  return map
+})
+
+const rows = computed(() =>
+  Object.entries(props.action.args || {}).map(([key, value]) => [
+    labelMap.value[key] || key,
+    value,
+  ]),
+)
+
+const riskLabel = computed(() => {
+  if (props.action.risk === 'high') return '高危'
+  if (props.action.risk === 'medium') return '写操作'
+  return '低风险'
+})
+
+function formatValue(value) {
+  if (value === null || value === undefined || value === '') return '（空）'
+  if (typeof value === 'object') return JSON.stringify(value, null, 2)
+  return String(value)
+}
+
+function choose(approved) {
+  if (decided.value) return
+  decided.value = true
+  emit('decide', { action: props.action, approved })
+}
+</script>
+
+<template>
+  <div :class="['aia-action', action.risk === 'high' ? 'is-danger' : '']">
+    <div class="aia-action__head">
+      <span class="aia-action__badge">{{ riskLabel }}</span>
+      <strong>{{ action.title }}</strong>
+    </div>
+    <p class="aia-action__hint">确认后才会真正执行，参数如下：</p>
+    <table class="aia-action__args">
+      <tbody>
+        <tr v-for="[label, value] in rows" :key="label">
+          <th>{{ label }}</th>
+          <td><pre>{{ formatValue(value) }}</pre></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="aia-action__buttons">
+      <button class="aia-btn aia-btn--primary" type="button" :disabled="decided || disabled" @click="choose(true)">
+        确认执行
+      </button>
+      <button class="aia-btn" type="button" :disabled="decided || disabled" @click="choose(false)">
+        取消
+      </button>
+    </div>
+  </div>
+</template>

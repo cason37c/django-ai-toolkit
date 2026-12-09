@@ -1,0 +1,126 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block branding %}
+    {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <style>
+        .ai-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.75rem;
+        }
+        @media (max-width: 1100px) { .ai-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 560px) { .ai-kpi-grid { grid-template-columns: minmax(0, 1fr); } }
+
+        .ai-kpi {
+            display: flex;
+            flex-direction: column;
+            gap: .3rem;
+            padding: 1rem 1.25rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            background: #fff;
+            text-decoration: none;
+            transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        .ai-kpi:hover { border-color: #3b82f6; box-shadow: 0 6px 18px rgba(37, 99, 235, .10); }
+
+        .ai-kpi__label { font-size: .8rem; color: #6b7280; }
+        .ai-kpi__value { font-size: 1.9rem; font-weight: 600; line-height: 1.1; color: #111827; }
+        .ai-kpi__hint  { font-size: .75rem; color: #9ca3af; }
+
+        html.dark .ai-kpi { background: #1b1d21; border-color: #33373d; }
+        html.dark .ai-kpi__value { color: #e8eaed; }
+        html.dark .ai-kpi__label { color: #9aa0a6; }
+        html.dark .ai-kpi__hint { color: #6b7280; }
+.ai-guide {
+    margin: 1.5rem 0 1rem;
+}
+
+.ai-guide__title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #111827;
+    margin-bottom: .75rem;
+}
+
+.ai-guide__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+}
+
+@media (max-width: 1100px) {
+    .ai-guide__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.ai-guide__item {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding: .85rem 1rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #fff;
+    text-decoration: none;
+}
+
+.ai-guide__item:hover {
+    border-color: #3b82f6;
+    box-shadow: 0 6px 18px rgba(37, 99, 235, .10);
+}
+
+.ai-guide__item strong {
+    font-size: .9rem;
+    color: #111827;
+}
+
+.ai-guide__item span {
+    font-size: .8rem;
+    color: #6b7280;
+    line-height: 1.5;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+    {% if ai_kpi %}
+        <div class="ai-kpi-grid">
+            {% for card in ai_kpi %}
+                <a class="ai-kpi" href="{{ card.href }}">
+                    <span class="ai-kpi__label">{{ card.label }}</span>
+                    <strong class="ai-kpi__value">{{ card.value }}</strong>
+                    <span class="ai-kpi__hint">{{ card.hint }}</span>
+                </a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if ai_guide %}
+        <div class="ai-guide">
+            <h2 class="ai-guide__title">怎么用</h2>
+            <div class="ai-guide__grid">
+                {% for step in ai_guide %}
+                    <a class="ai-guide__item" href="{{ step.href }}">
+                        <strong>{{ step.title }}</strong>
+                        <span>{{ step.text }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="flex flex-col lg:flex-row lg:gap-8">
+        <div class="grow">
+            {% include "unfold/helpers/app_list_default.html" %}
+        </div>
+        {% include "unfold/helpers/history.html" %}
+    </div>
+{% endblock %}

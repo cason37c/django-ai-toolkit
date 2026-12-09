@@ -1,0 +1,154 @@
+msgid ""
+msgstr ""
+"Language: zh_Hans\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: manual\n"
+
+# ---- 全局导航 / 搜索 ----
+msgid "Search apps and models..."
+msgstr "搜索应用和模型…"
+
+msgid "All applications"
+msgstr "全部应用"
+
+msgid "Type to search"
+msgstr "输入关键词搜索"
+
+msgid "Recent searches"
+msgstr "最近搜索"
+
+msgid "No recent searches"
+msgstr "暂无搜索记录"
+
+msgid "No results matching your query"
+msgstr "没有匹配的结果"
+
+msgid "Loading more results..."
+msgstr "正在加载更多…"
+
+# ---- 主题切换 ----
+msgid "Light"
+msgstr "浅色"
+
+msgid "Dark"
+msgstr "深色"
+
+msgid "System"
+msgstr "跟随系统"
+
+msgid "General"
+msgstr "通用"
+
+# ---- 列表页 ----
+msgid "Filters"
+msgstr "筛选"
+
+msgid "Apply Filters"
+msgstr "应用筛选"
+
+msgid "Reset filters"
+msgstr "重置筛选"
+
+msgid "More actions"
+msgstr "更多操作"
+
+msgid "No data"
+msgstr "暂无数据"
+
+msgid "No results found"
+msgstr "未找到结果"
+
+msgid "This page yielded into no results. Create a new item or reset your filters."
+msgstr "当前没有结果，可以新建一条，或重置筛选条件。"
+
+msgid "Select all rows"
+msgstr "全选"
+
+msgid "Expand row"
+msgstr "展开行"
+
+msgid "Add row"
+msgstr "添加一行"
+
+msgid "Run"
+msgstr "执行"
+
+msgid "True"
+msgstr "是"
+
+msgid "False"
+msgstr "否"
+
+msgid "Previous"
+msgstr "上一页"
+
+msgid "Next"
+msgstr "下一页"
+
+# ---- 表单 / 文件 ----
+msgid "Choose file to upload"
+msgstr "选择要上传的文件"
+
+msgid "Image preview"
+msgstr "图片预览"
+
+msgid "Click to download"
+msgstr "点击下载"
+
+msgid "Record picture"
+msgstr "记录图片"
+
+msgid "Toggle password visibility"
+msgstr "显示 / 隐藏密码"
+
+msgid "After you've created a user, you’ll be able to edit more user options."
+msgstr "创建用户之后，你才能继续编辑更多用户选项。"
+
+# ---- 其它 ----
+msgid "Go back"
+msgstr "返回"
+
+msgid "Return to site"
+msgstr "返回站点"
+
+msgid "You have been successfully logged out from the administration"
+msgstr "你已成功退出管理后台"
+
+# ---- Unfold 的 Python 层文案（templatetags / filters） ----
+msgid "Select record"
+msgstr "选择记录"
+
+msgid "Select action"
+msgstr "选择动作"
+
+msgid "Select action to run"
+msgstr "选择要执行的动作"
+
+msgid "Select currency"
+msgstr "选择货币"
+
+msgid "Select value"
+msgstr "选择值"
+
+msgid "Dataset not found. No action performed."
+msgstr "未找到数据，未执行任何操作。"
+
+msgid "Value"
+msgstr "值"
+
+msgid "From"
+msgstr "从"
+
+msgid "To"
+msgstr "至"
+
+msgid "Date from"
+msgstr "开始日期"
+
+msgid "Date to"
+msgstr "结束日期"
+
+msgid "Date"
+msgstr "日期"

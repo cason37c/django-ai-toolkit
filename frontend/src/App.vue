@@ -1,0 +1,123 @@
+<script setup>
+import { computed, nextTick, ref, watch } from 'vue'
+import MessageItem from './components/MessageItem.vue'
+import { useChat } from './useChat'
+
+const props = defineProps({
+  config: { type: Object, default: () => ({}) },
+})
+
+const cfg = {
+  apiBase: '/api/ai',
+  title: 'AI 助手',
+  bootstrapUrl: '/api/ai/bootstrap/',
+  chatUrl: '/api/ai/chat/',
+  capabilitiesUrl: '/api/ai/capabilities/',
+  confirmUrlTemplate: '/api/ai/actions/{id}/confirm/',
+  rejectUrlTemplate: '/api/ai/actions/{id}/reject/',
+  pageContext: {},
+  ...props.config,
+}
+
+const isAppSurface = computed(() => cfg.surface === 'app')
+
+const platformQuestion = computed(() =>
+  isAppSurface.value ? '这个系统有哪些功能？' : '这个后台有哪些功能？',
+)
+const platformLabel = computed(() => (isAppSurface.value ? '系统有哪些功能' : '后台有哪些功能'))
+const emptyTitle = computed(() =>
+  isAppSurface.value ? '可以帮你查数据，也能代你完成操作' : '可以帮你查数据，也能代你操作后台',
+)
+
+const open = ref(false)
+const draft = ref('')
+const { messages, busy, errorText, scrollHost, send, decide } = useChat(cfg)
+
+function toggle() {
+  open.value = !open.value
+  if (open.value) nextTick(() => textarea.value?.focus())
+}
+
+const textarea = ref(null)
+
+function currentContext() {
+  if (typeof cfg.getPageContext === 'function') return cfg.getPageContext()
+  return cfg.pageContext || {}
+}
+
+function submit() {
+  const text = draft.value.trim()
+  if (!text || busy.value) return
+  draft.value = ''
+  send(text, currentContext())
+}
+
+function quickAsk(question) {
+  if (busy.value) return
+  send(question, currentContext())
+}
+
+function onDecide({ action, approved }) {
+  decide(action, approved)
+}
+
+watch(
+  () => messages.value.length,
+  () => {
+    nextTick(() => {
+      if (scrollHost.value) scrollHost.value.scrollTop = scrollHost.value.scrollHeight
+    })
+  },
+)
+</script>
+
+<template>
+  <div class="aia-shell">
+    <button v-if="!open" class="aia-launcher" type="button" title="打开 AI 助手" @click="toggle">
+      <span class="aia-launcher__icon">AI</span>
+      <span class="aia-launcher__label">{{ cfg.title }}</span>
+    </button>
+
+    <section v-else class="aia-panel" role="dialog" aria-label="AI 助手">
+      <header class="aia-header">
+        <div class="aia-header__title">
+          <span class="aia-dot"></span>
+          {{ cfg.title }}
+          <small v-if="cfg.user?.username">· {{ cfg.user.username }}</small>
+        </div>
+        <button class="aia-icon-btn" type="button" title="关闭" @click="toggle">×</button>
+      </header>
+
+      <div ref="scrollHost" class="aia-body">
+        <div v-if="!messages.length" class="aia-empty">
+          <p class="aia-empty__title">{{ emptyTitle }}</p>
+          <p class="aia-empty__hint">写操作会先弹确认卡片，你点确认后才会执行。</p>
+          <div class="aia-suggestions">
+            <button type="button" @click="quickAsk(platformQuestion)">{{ platformLabel }}</button>
+            <button type="button" @click="quickAsk('你能做什么？')">你能做什么</button>
+          </div>
+        </div>
+
+        <MessageItem v-for="item in messages" :key="item.id" :message="item" @decide="onDecide" />
+      </div>
+
+      <div v-if="errorText" class="aia-banner">{{ errorText }}</div>
+
+      <form class="aia-composer" @submit.prevent="submit">
+        <textarea
+          ref="textarea"
+          v-model="draft"
+          class="aia-input"
+          rows="1"
+          placeholder="问点什么，或者让它帮你改数据…"
+          :disabled="busy"
+          @keydown.enter.exact.prevent="submit"
+        ></textarea>
+        <button class="aia-send" type="submit" :disabled="busy || !draft.trim()">
+          <span v-if="busy" class="aia-spinner"></span>
+          <span v-else>发送</span>
+        </button>
+      </form>
+    </section>
+  </div>
+</template>

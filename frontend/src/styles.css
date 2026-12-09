@@ -1,0 +1,854 @@
+/* 全部样式都限定在 #ai-admin-root 内，避免和 Django Admin 的全局样式打架 */
+#ai-admin-root {
+  all: initial;
+  display: block;
+  position: relative;
+  z-index: 2147483000;
+}
+
+.aia-shell {
+  --aia-bg: #ffffff;
+  --aia-fg: #1f2328;
+  --aia-muted: #6b7280;
+  --aia-border: #e5e7eb;
+  --aia-soft: #f6f7f9;
+  --aia-accent: #2563eb;
+  --aia-accent-fg: #ffffff;
+  --aia-danger: #dc2626;
+  --aia-danger-soft: #fef2f2;
+  --aia-radius: 12px;
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--aia-fg);
+  box-sizing: border-box;
+}
+
+.aia-shell *,
+.aia-shell *::before,
+.aia-shell *::after {
+  box-sizing: border-box;
+}
+
+@media (prefers-color-scheme: dark) {
+  .aia-shell {
+    --aia-bg: #1b1d21;
+    --aia-fg: #e8eaed;
+    --aia-muted: #9aa0a6;
+    --aia-border: #33373d;
+    --aia-soft: #24272c;
+    --aia-accent: #4f8cff;
+    --aia-danger-soft: #3a1d1d;
+  }
+}
+
+html[data-theme="dark"] .aia-shell {
+  --aia-bg: #1b1d21;
+  --aia-fg: #e8eaed;
+  --aia-muted: #9aa0a6;
+  --aia-border: #33373d;
+  --aia-soft: #24272c;
+  --aia-accent: #4f8cff;
+  --aia-danger-soft: #3a1d1d;
+}
+
+/* ---------------- 启动按钮 ---------------- */
+.aia-launcher {
+  position: fixed;
+  right: 26px;
+  bottom: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 10px 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--aia-accent);
+  color: var(--aia-accent-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  z-index: 2147483000;
+}
+
+.aia-launcher:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.42);
+}
+
+.aia-launcher__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
+
+/* ---------------- 面板 ---------------- */
+.aia-panel {
+  position: fixed;
+  right: 26px;
+  bottom: 26px;
+  width: 400px;
+  height: min(640px, calc(100vh - 52px));
+  display: flex;
+  flex-direction: column;
+  background: var(--aia-bg);
+  border: 1px solid var(--aia-border);
+  border-radius: var(--aia-radius);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+  z-index: 2147483000;
+}
+
+.aia-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--aia-border);
+  background: var(--aia-soft);
+}
+
+.aia-header__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.aia-header__title small {
+  color: var(--aia-muted);
+  font-weight: 400;
+}
+
+.aia-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.aia-icon-btn {
+  border: none;
+  background: transparent;
+  color: var(--aia-muted);
+  font-size: 20px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.aia-icon-btn:hover {
+  background: var(--aia-border);
+  color: var(--aia-fg);
+}
+
+/* ---------------- 消息区 ---------------- */
+.aia-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aia-empty {
+  margin: auto 0;
+  text-align: center;
+  color: var(--aia-muted);
+  padding: 24px 8px;
+}
+
+.aia-empty__title {
+  margin: 0 0 6px;
+  color: var(--aia-fg);
+  font-weight: 600;
+}
+
+.aia-empty__hint {
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+.aia-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aia-suggestions button {
+  padding: 9px 12px;
+  border: 1px solid var(--aia-border);
+  border-radius: 10px;
+  background: var(--aia-bg);
+  color: var(--aia-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aia-suggestions button:hover {
+  border-color: var(--aia-accent);
+  color: var(--aia-accent);
+}
+
+.aia-msg {
+  display: flex;
+  flex-direction: column;
+}
+
+.aia-msg--user {
+  align-items: flex-end;
+}
+
+.aia-bubble {
+  max-width: 92%;
+  border-radius: 12px;
+  padding: 9px 12px;
+  word-break: break-word;
+}
+
+.aia-bubble--user {
+  background: var(--aia-accent);
+  color: var(--aia-accent-fg);
+  border-bottom-right-radius: 4px;
+}
+
+.aia-bubble--bot {
+  background: var(--aia-soft);
+  border: 1px solid var(--aia-border);
+  border-bottom-left-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aia-text {
+  white-space: pre-wrap;
+}
+
+.aia-cursor {
+  display: inline-block;
+  width: 6px;
+  height: 14px;
+  background: var(--aia-accent);
+  vertical-align: text-bottom;
+  animation: aia-blink 1s steps(2, start) infinite;
+}
+
+@keyframes aia-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* ---------------- 工具调用条目 ---------------- */
+.aia-tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--aia-muted);
+  border-left: 2px solid var(--aia-border);
+  padding-left: 8px;
+}
+
+.aia-tool.is-failed {
+  color: var(--aia-danger);
+  border-left-color: var(--aia-danger);
+}
+
+.aia-tool__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--aia-border);
+  flex: none;
+}
+
+.aia-tool__dot.is-running {
+  background: var(--aia-accent);
+  animation: aia-pulse 1s ease-in-out infinite;
+}
+
+.aia-tool__dot.is-done {
+  background: #22c55e;
+}
+
+.aia-tool__dot.is-waiting {
+  background: #d97706;
+  animation: aia-pulse 1.2s ease-in-out infinite;
+}
+
+.aia-tool__dot.is-failed {
+  background: var(--aia-danger);
+}
+
+@keyframes aia-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.aia-tool__title {
+  color: var(--aia-fg);
+  font-weight: 500;
+}
+
+.aia-tool__summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------- 确认卡片 ---------------- */
+.aia-action {
+  border: 1px solid var(--aia-border);
+  border-radius: 10px;
+  background: var(--aia-bg);
+  padding: 12px;
+}
+
+.aia-action.is-danger {
+  border-color: var(--aia-danger);
+  background: var(--aia-danger-soft);
+}
+
+.aia-action__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aia-action__badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--aia-border);
+  color: var(--aia-muted);
+}
+
+.aia-action.is-danger .aia-action__badge {
+  background: var(--aia-danger);
+  color: #fff;
+}
+
+.aia-action__hint {
+  margin: 6px 0;
+  font-size: 12.5px;
+  color: var(--aia-muted);
+}
+
+.aia-action__args {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-bottom: 10px;
+}
+
+.aia-action__args th,
+.aia-action__args td {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px dashed var(--aia-border);
+  vertical-align: top;
+}
+
+.aia-action__args th {
+  width: 34%;
+  color: var(--aia-muted);
+  font-weight: 500;
+}
+
+.aia-action__args pre {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.aia-action__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.aia-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--aia-border);
+  background: var(--aia-bg);
+  color: var(--aia-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.aia-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.aia-btn--primary {
+  background: var(--aia-accent);
+  border-color: var(--aia-accent);
+  color: var(--aia-accent-fg);
+  font-weight: 600;
+}
+
+.aia-action.is-danger .aia-btn--primary {
+  background: var(--aia-danger);
+  border-color: var(--aia-danger);
+}
+
+/* ---------------- 能力目录 ---------------- */
+.aia-caps {
+  border: 1px solid var(--aia-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.aia-caps__head {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.aia-caps__group + .aia-caps__group {
+  margin-top: 8px;
+}
+
+.aia-caps__module {
+  color: var(--aia-muted);
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.aia-caps ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.aia-caps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+}
+
+.aia-tag {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  line-height: 16px;
+  flex: none;
+}
+
+.aia-tag.is-query {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.aia-tag.is-action {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+@media (prefers-color-scheme: dark) {
+  .aia-tag.is-query {
+    background: #0c3b52;
+    color: #7dd3fc;
+  }
+  .aia-tag.is-action {
+    background: #4a3410;
+    color: #fcd34d;
+  }
+}
+
+/* ---------------- 底部 ---------------- */
+.aia-banner {
+  padding: 8px 14px;
+  background: var(--aia-danger-soft);
+  color: var(--aia-danger);
+  font-size: 12.5px;
+  border-top: 1px solid var(--aia-border);
+}
+
+.aia-inline-error {
+  color: var(--aia-danger);
+  font-size: 12.5px;
+}
+
+.aia-composer {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--aia-border);
+  background: var(--aia-soft);
+}
+
+.aia-input {
+  flex: 1;
+  resize: none;
+  max-height: 120px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--aia-border);
+  background: var(--aia-bg);
+  color: var(--aia-fg);
+  font: inherit;
+  outline: none;
+}
+
+.aia-input:focus {
+  border-color: var(--aia-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.aia-send {
+  min-width: 64px;
+  border: none;
+  border-radius: 10px;
+  background: var(--aia-accent);
+  color: var(--aia-accent-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aia-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.aia-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: aia-spin 0.8s linear infinite;
+}
+
+@keyframes aia-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------------- 结构化卡片 ---------------- */
+.aia-card {
+  border: 1px solid var(--aia-border);
+  border-radius: 10px;
+  background: var(--aia-bg);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.aia-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--aia-soft);
+  border-bottom: 1px solid var(--aia-border);
+  font-size: 13px;
+}
+
+.aia-card__meta {
+  margin-left: 8px;
+  color: var(--aia-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.aia-card__link {
+  color: var(--aia-accent);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.aia-card__link:hover {
+  text-decoration: underline;
+}
+
+.aia-card__scroll {
+  overflow: auto;
+  max-height: 260px;
+}
+
+.aia-card__foot {
+  padding: 5px 10px;
+  color: var(--aia-muted);
+  font-size: 12px;
+  border-top: 1px solid var(--aia-border);
+}
+
+.aia-card__empty {
+  padding: 12px 10px;
+  color: var(--aia-muted);
+  font-size: 12.5px;
+}
+
+.aia-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.aia-table th,
+.aia-table td {
+  padding: 5px 9px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--aia-border);
+}
+
+.aia-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--aia-bg);
+  color: var(--aia-muted);
+  font-weight: 500;
+}
+
+.aia-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.aia-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 9px 10px;
+  font-size: 12.5px;
+}
+
+.aia-fields dt {
+  color: var(--aia-muted);
+  white-space: nowrap;
+}
+
+.aia-fields dd {
+  margin: 0;
+  word-break: break-word;
+}
+
+.aia-diff {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.aia-diff th,
+.aia-diff td {
+  padding: 6px 9px;
+  text-align: left;
+  border-bottom: 1px solid var(--aia-border);
+  vertical-align: top;
+}
+
+.aia-diff th {
+  color: var(--aia-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  width: 30%;
+}
+
+.aia-diff .old {
+  color: var(--aia-muted);
+  text-decoration: line-through;
+}
+
+.aia-diff .arrow {
+  color: var(--aia-muted);
+  width: 1%;
+}
+
+.aia-diff .new {
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.aia-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--aia-border);
+  border-radius: 10px;
+  background: var(--aia-bg);
+}
+
+.aia-result.is-created {
+  border-color: #86efac;
+}
+
+.aia-result.is-deleted {
+  border-color: #fca5a5;
+}
+
+.aia-result__icon {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--aia-soft);
+  flex: none;
+  font-size: 13px;
+}
+
+.aia-result.is-created .aia-result__icon {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.aia-result.is-deleted .aia-result__icon {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.aia-result__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.aia-result__title {
+  font-weight: 600;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aia-result__hint {
+  color: var(--aia-muted);
+  font-size: 12px;
+}
+
+.aia-raw {
+  border: 1px dashed var(--aia-border);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+.aia-raw summary {
+  cursor: pointer;
+  color: var(--aia-muted);
+}
+
+.aia-raw pre {
+  margin: 6px 0 0;
+  max-height: 220px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+@media (max-width: 520px) {
+  .aia-panel {
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
+  }
+}
+
+/* 工具链 */
+.aia-tool__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.aia-tool__ms {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--aia-muted, #6b7280);
+  font-variant-numeric: tabular-nums;
+}
+
+.aia-tool__args {
+  margin: 6px 0 2px 18px;
+  padding: 8px 10px;
+  background: #f6f7f9;
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #4b5563;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.aia-msg__meta {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 回答内容里的轻量 Markdown */
+.aia-text p {
+  margin: 0 0 8px;
+}
+
+.aia-text p:last-child {
+  margin-bottom: 0;
+}
+
+.aia-text ul,
+.aia-text ol {
+  margin: 6px 0 8px;
+  padding-left: 20px;
+}
+
+.aia-text li {
+  margin: 3px 0;
+  line-height: 1.6;
+}
+
+.aia-text strong {
+  font-weight: 600;
+}
+
+.aia-text code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.aia-text blockquote {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 3px solid #d1d5db;
+  color: #4b5563;
+  background: #fafafa;
+}
+
+.aia-text a {
+  color: var(--aia-accent, #2563eb);
+  text-decoration: underline;
+}

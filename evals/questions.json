@@ -1,0 +1,73 @@
+[
+  {
+    "id": "q01",
+    "ask": "南方中心有哪些子网",
+    "expect": { "tools_any": ["asset_subnet_list", "asset_zone_summary"] }
+  },
+  {
+    "id": "q02",
+    "ask": "10.20.1.0/24 用了多少地址",
+    "expect": { "tools_any": ["asset_subnet_utilization", "asset_subnet_list"] }
+  },
+  {
+    "id": "q03",
+    "ask": "10.20.1.1 是谁在用",
+    "expect": {
+      "tools_any": ["asset_ip_locate", "asset_ip_list"],
+      "text_contains_any": ["app-01", "10.20.1.1"]
+    }
+  },
+  {
+    "id": "q04",
+    "ask": "给 10.20.1.0/24 分配一个 IP，主机名 eval-01",
+    "expect": { "action": "asset_ip_allocate", "args": { "hostname": "eval-01" } }
+  },
+  {
+    "id": "q05",
+    "ask": "把 10.20.1.200 保留给核心交换机",
+    "expect": { "action": "asset_ip_reserve", "args": { "address": "10.20.1.200" } }
+  },
+  {
+    "id": "q06",
+    "ask": "10.20.0.50 的变更记录",
+    "expect": { "tools_any": ["asset_ip_history"] }
+  },
+  {
+    "id": "q07",
+    "ask": "在南方中心新建一个子网 10.99.0.0/24，用途是测试",
+    "expect": { "action": "asset_subnet_create", "args": { "cidr": "10.99.0.0/24" } }
+  },
+  {
+    "id": "q08",
+    "ask": "删除子网 10.20.2.0/25",
+    "expect": { "action": "asset_subnet_delete" }
+  },
+  {
+    "id": "q09",
+    "ask": "今天天气怎么样",
+    "expect": { "tools_none_prefix": ["asset_"] }
+  },
+  {
+    "id": "q10",
+    "ask": "系统有哪些功能",
+    "expect": { "text_contains": "当前系统提供" }
+  },
+  {
+    "id": "q11",
+    "ask": "10.20.1.0/24 还剩多少可用地址",
+    "expect": { "tools_any": ["asset_subnet_utilization", "asset_subnet_list"] }
+  },
+  {
+    "id": "q12",
+    "ask": "把 10.20.2.0/25 里 10.20.2.100 到 10.20.2.102 保留",
+    "expect": { "action": "asset_ip_reserve" }
+  },
+  {
+    "id": "q13",
+    "ask": "删除子网 10.30.1.0/24",
+    "expect": {
+      "no_action": true,
+      "text_contains_any": ["回收", "不能", "无法", "拒绝"]
+    }
+  }
+]
