@@ -6,46 +6,74 @@
     else document.addEventListener("DOMContentLoaded", fn);
   }
 
+  function parse(raw) {
+    try {
+      return JSON.parse(raw || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+
   ready(function () {
     var target = document.getElementById("id_target");
     if (!target) return;
-    var map = {};
-    var current = {};
-    try { map = JSON.parse(target.dataset.fields || "{}"); } catch (e) { map = {}; }
-    try { current = JSON.parse(target.dataset.current || "{}"); } catch (e) { current = {}; }
 
-    // 在「数据对象」下面插一个容器
-    var row = target.closest(".form-row") || target.parentNode;
+    var map = parse(target.dataset.fields);
+    var current = parse(target.dataset.current);
+
+    // 挂在所在 fieldset 末尾，unfold 下比 .form-row 稳
+    var host = target.closest("fieldset") || target.closest(".form-row") || target.parentNode;
     var box = document.createElement("div");
     box.className = "form-row field-field_rules";
-    box.innerHTML =
-      '<div><div class="flex flex-col gap-2"><label>字段策略</label>' +
-      '<div class="fcl" id="field-rule-box"></div></div></div>';
-    row.parentNode.insertBefore(box, row.nextSibling);
+    var label = document.createElement("label");
+    label.textContent = "字段策略";
+    var holder = document.createElement("div");
+    holder.className = "fcl";
+    box.appendChild(label);
+    box.appendChild(holder);
+    host.appendChild(box);
 
-    var holder = box.querySelector("#field-rule-box");
+    var MODES = [
+      ["allow", "允许上传"],
+      ["mask", "脱敏（***）"],
+      ["deny", "禁止（[已屏蔽]）"],
+    ];
 
     function render() {
+      holder.textContent = "";
       var opt = target.options[target.selectedIndex];
-      var label = opt ? opt.textContent.trim() : "";
-      var fields = map[label] || [];
+      var key = opt ? opt.textContent.trim() : "";
+      var fields = map[key] || [];
       if (!fields.length) {
-        holder.innerHTML = '<p class="fcl__empty">请先选择数据对象</p>';
+        var empty = document.createElement("p");
+        empty.className = "fcl__empty";
+        empty.textContent = "请先选择数据对象";
+        holder.appendChild(empty);
         return;
       }
-      var html = '<div class="fcl__group">';
       fields.forEach(function (f) {
+        var row = document.createElement("label");
+        row.className = "fcl__row";
+
+        var name = document.createElement("span");
+        name.className = "fcl__name";
+        name.textContent = f.label;
+        row.appendChild(name);
+
+        var select = document.createElement("select");
+        select.className = "fcl__select";
+        select.name = "field_rule__" + f.name;
         var value = current[f.name] || "allow";
-        html +=
-          '<label class="fcl__row"><span class="fcl__name">' + f.label + "</span>" +
-          '<select name="field_rule__' + f.name + '" class="fcl__select">' +
-          '<option value="allow"' + (value === "allow" ? " selected" : "") + ">允许上传</option>" +
-          '<option value="mask"' + (value === "mask" ? " selected" : "") + ">脱敏（***）</option>" +
-          '<option value="deny"' + (value === "deny" ? " selected" : "") + ">禁止（[已屏蔽]）</option>" +
-          "</select></label>";
+        MODES.forEach(function (pair) {
+          var option = document.createElement("option");
+          option.value = pair[0];
+          option.textContent = pair[1];
+          if (pair[0] === value) option.selected = true;
+          select.appendChild(option);
+        });
+        row.appendChild(select);
+        holder.appendChild(row);
       });
-      html += "</div>";
-      holder.innerHTML = html;
     }
 
     target.addEventListener("change", render);

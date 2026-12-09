@@ -362,7 +362,7 @@ def _filter_targets(ctx, fn):
         rows = [
             row
             for row in result["data"]["results"]
-            if keyword in row["name"] or keyword in row["target"] or keyword in row["module"]
+            if keyword in row.get("name", "") or keyword in row.get("module", "")
         ]
         result["data"]["results"] = rows
         result["data"]["count"] = len(rows)

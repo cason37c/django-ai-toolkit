@@ -1,7 +1,6 @@
 """在 Admin 里以只读方式查看会话、待确认操作与审计流水。"""
 from django import forms
 
-from .widgets import FieldChecklistWidget
 from django.contrib import admin, messages
 from django.utils.html import format_html
 
@@ -240,16 +239,9 @@ class DataPolicyForm(forms.ModelForm):
     """数据对象和脱敏字段都从 model 元数据生成，超管不用记标识符。"""
 
     target = forms.ChoiceField(label="数据对象", choices=(), help_text="选择要限制的数据对象")
-    masked_fields = forms.MultipleChoiceField(
-        label="脱敏字段",
-        choices=(),
-        required=False,
-        widget=FieldChecklistWidget(),
-        help_text="只在「脱敏后上传」时生效；按住 Ctrl 可多选。",
-    )
 
     class Media:
-        js = ("ai_assistant/policy_form.js", "ai_assistant/policy_fields.js")
+        js = ("ai_assistant/policy_fields.js",)
 
     class Meta:
         model = DataPolicy
@@ -291,7 +283,6 @@ class DataPolicyForm(forms.ModelForm):
                 options.append((field["name"], text))
             if options:
                 field_groups.append((label_of(item), options))
-        self.fields["masked_fields"].choices = field_groups
         self.fields["target"].widget.attrs["data-fields"] = __import__("json").dumps(
             {item["name"]: [{"name": f["name"], "label": f["label"]} for f in item["fields"]] for item in model_items},
             ensure_ascii=False,
@@ -300,7 +291,6 @@ class DataPolicyForm(forms.ModelForm):
         if self.instance and self.instance.pk:
             current = dict(self.instance.field_rules.values_list("field", "mode"))
         self.fields["target"].widget.attrs["data-current"] = __import__("json").dumps(current)
-        self.fields["masked_fields"].widget.groups = field_groups
 
     def clean(self):
         cleaned = super().clean()
@@ -327,50 +317,6 @@ class DataPolicyForm(forms.ModelForm):
         return cleaned
 
 
-class FieldPolicyInline(UnfoldTabularInline):
-    model = FieldPolicy
-    fk_name = "policy"
-    extra = 0
-    can_delete = False
-    fields = ("field", "mode")
-    verbose_name = "字段策略"
-    verbose_name_plural = "字段策略（逐字段设置：允许 / 脱敏 / 禁止）"
-
-    def get_formset(self, request, obj=None, **kwargs):
-        target = obj.target if obj and obj.target else ""
-        self._field_names = []
-        if target:
-            from .compliance_tools import resolve_target
-
-            item = resolve_target(target)
-            if item:
-                self._field_names = [f["name"] for f in item["fields"]]
-        return super().get_formset(request, obj, **kwargs)
-
-    def get_extra(self, request, obj=None, **kwargs):
-        if not obj or not obj.target:
-            return 0
-        existing = set(obj.field_rules.values_list("field", flat=True))
-        missing = [name for name in getattr(self, "_field_names", []) if name not in existing]
-        return len(missing)
-
-    def get_formset_kwargs(self, request, obj, prefix, **kwargs):
-        from .compliance_tools import resolve_target
-
-        kwargs = super().get_formset_kwargs(request, obj, prefix, **kwargs)
-        if obj and obj.target:
-            item = resolve_target(obj.target)
-            if item:
-                existing = set(obj.field_rules.values_list("field", flat=True))
-                initial = [
-                    {"field": f["name"], "mode": "allow"}
-                    for f in item["fields"]
-                    if f["name"] not in existing
-                ]
-                kwargs["initial"] = initial
-        return kwargs
-
-
 @admin.register(DataPolicy)
 class DataPolicyAdmin(UnfoldModelAdmin):
     form = DataPolicyForm
@@ -393,7 +339,9 @@ class DataPolicyAdmin(UnfoldModelAdmin):
     )
 
     def save_model(self, request, obj, form, change):
-        if not obj.field_rules.exists():
+        # 新建且没有任何字段规则时才落成 allow；已有策略保持原样，
+        # 否则会把助手创建的 deny 策略静默降级
+        if not change and not obj.field_rules.exists():
             obj.mode = "allow"
             obj.masked_fields = []
         super().save_model(request, obj, form, change)

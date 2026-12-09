@@ -73,7 +73,7 @@ def _apply_field_rules(target: str, payload: dict) -> tuple[dict, str]:
 
         rules = {
             row.field: row.mode
-            for row in FieldPolicy.objects.filter(target=target)
+            for row in FieldPolicy.objects.filter(target=target, policy__is_active=True)
             if row.mode != "allow"
         }
     except Exception:
@@ -106,15 +106,9 @@ def apply_policy(spec, payload: dict) -> tuple[dict, str]:
     没命中策略时原样返回，行为与以前完全一致。
     """
     policy = _resolve_policy(spec)
-    target = getattr(policy, "target", "") or getattr(spec, "data_target", "")
-    if target:
-        payload, field_mode = _apply_field_rules(target, payload)
-        if field_mode != "allow":
-            return payload, field_mode
-    if policy is None:
-        return payload, "allow"
 
-    if policy.mode == "deny":
+    # deny 必须先判：否则字段规则会先 return，把整条策略的"禁止上传"绕过去
+    if policy is not None and policy.mode == "deny":
         count = _count_rows(payload)
         summary = f"命中 {count} 条记录" if count is not None else "数据已屏蔽"
         redacted = {
@@ -129,6 +123,15 @@ def apply_policy(spec, payload: dict) -> tuple[dict, str]:
         }
         log_event(log, "compliance.denied", level=20, target=policy.target, tool=spec.name)
         return redacted, "deny"
+
+    target = getattr(policy, "target", "") or getattr(spec, "data_target", "")
+    if target:
+        payload, field_mode = _apply_field_rules(target, payload)
+        if field_mode != "allow":
+            return payload, field_mode
+
+    if policy is None:
+        return payload, "allow"
 
     if policy.mode == "mask":
         fields = set(policy.masked_fields or [])

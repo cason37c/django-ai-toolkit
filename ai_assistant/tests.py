@@ -961,3 +961,63 @@ class ComplianceToolTests(TestCase):
         )
         self.assertFalse(result.ok)
         self.assertFalse(DataPolicy.objects.filter(target="auth.user").exists())
+
+
+class ComplianceOrderTests(TestCase):
+    """deny 优先、停用即失效、keyword 不崩。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.executor import build_request
+        from ai_assistant.core.providers import build_tools
+
+        User = get_user_model()
+        self.admin = User.objects.create_superuser("root", "root@example.com", "pwd-123456")
+        self.specs = {s.name: s for s in build_tools(build_request(self.admin), "admin")}
+
+        from assets.models import NetworkZone, Subnet
+
+        zone = NetworkZone.objects.create(name="南方中心", code="south")
+        subnet = Subnet.objects.create(zone=zone, cidr="10.20.0.0/24", gateway="10.20.0.254")
+        subnet.allocate(hostname="app-01")
+        subnet.allocate(hostname="app-02")
+
+    def _run(self, name, args=None):
+        from ai_assistant.core.executor import execute
+
+        return execute(self.specs[name], args or {}, self.admin)
+
+    def test_deny_wins_over_field_rules(self):
+        from ai_assistant.models import DataPolicy, FieldPolicy
+
+        policy = DataPolicy.objects.create(target="assets.ipaddress", mode="deny")
+        FieldPolicy.objects.create(policy=policy, target="assets.ipaddress", field="hostname", mode="mask")
+
+        result = self._run("asset_ip_list")
+        self.assertTrue(result.llm_payload.get("redacted"), "deny 应该压过字段规则")
+
+    def test_inactive_policy_disables_field_rules(self):
+        from ai_assistant.models import DataPolicy, FieldPolicy
+
+        policy = DataPolicy.objects.create(target="assets.ipaddress", mode="allow", is_active=False)
+        FieldPolicy.objects.create(policy=policy, target="assets.ipaddress", field="hostname", mode="deny")
+
+        result = self._run("asset_ip_list")
+        hosts = [row["hostname"] for row in result.llm_payload["data"]["rows"]]
+        self.assertNotIn("[已屏蔽]", hosts, "策略停用后字段规则不应生效")
+
+    def test_active_field_rule_denies_with_placeholder(self):
+        from ai_assistant.models import DataPolicy, FieldPolicy
+
+        policy = DataPolicy.objects.create(target="assets.ipaddress", mode="allow")
+        FieldPolicy.objects.create(policy=policy, target="assets.ipaddress", field="hostname", mode="deny")
+
+        result = self._run("asset_ip_list")
+        hosts = [row["hostname"] for row in result.llm_payload["data"]["rows"]]
+        self.assertTrue(hosts)
+        self.assertEqual(set(hosts), {"[已屏蔽]"})
+
+    def test_keyword_filter_does_not_crash(self):
+        result = self._run("compliance_list_targets", {"keyword": "IP"})
+        self.assertTrue(result.ok, result.payload)
