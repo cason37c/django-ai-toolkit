@@ -1308,3 +1308,35 @@ class ScopeCorpusTests(TestCase):
                 )
 
         self.assertEqual(failures, [], "话题边界判断有偏差：\n" + "\n".join(failures))
+
+
+class ScopeObserveTests(TestCase):
+    """观察模式要留下记录，供人工回看。"""
+
+    def test_record_and_load(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from django.test import override_settings
+
+        from ai_assistant.core import scope_observe
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with override_settings(BASE_DIR=Path(tmp)):
+                scope_observe.record(
+                    user=type("U", (), {"username": "tester"})(),
+                    question="1+1=2 吗",
+                    in_scope=False,
+                    reason="no_match",
+                    surface="app",
+                )
+                rows = scope_observe.load()
+
+                path = Path(tmp) / "logs" / "scope.jsonl"
+                self.assertTrue(path.exists())
+                json.loads(path.read_text(encoding="utf-8").splitlines()[0])
+
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["reason"], "no_match")
+            self.assertFalse(rows[0]["in_scope"])

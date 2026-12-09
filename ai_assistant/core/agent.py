@@ -16,6 +16,7 @@ from ..conf import ai_settings
 from .executor import build_request, execute
 from .retrieval import select_tools
 from .scope import is_in_scope, off_topic_reply
+from .scope_observe import record as record_scope
 from .providers import build_tools, capabilities
 from .llm import LLMError, LLMNotConfigured, stream_chat
 from .log import current_trace, get_logger, log_event
@@ -217,11 +218,23 @@ def start_turn(
         },
     )
 
-    # strict 模式：明显越界的问题本地直接回绝，不消耗模型调用
-    if ai_settings()["SCOPE_GUARD"] == "strict":
+    # 话题边界：prompt 模式只观察不拦截；strict 模式直接回绝
+    guard_mode = ai_settings()["SCOPE_GUARD"]
+    if guard_mode in ("prompt", "strict"):
         scope_specs = build_tools(build_request(user), surface)
         has_history = conversation.messages.filter(role="user").count() > 1
         in_scope, reason = is_in_scope(text, scope_specs, has_history=has_history)
+        record_scope(
+            user=user,
+            question=text,
+            in_scope=in_scope,
+            reason=reason,
+            surface=surface,
+        )
+    else:
+        in_scope = True
+
+    if guard_mode == "strict" and not in_scope:
         if not in_scope:
             reply = off_topic_reply(scope_specs)
             Message.objects.create(
