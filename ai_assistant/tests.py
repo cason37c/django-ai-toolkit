@@ -1021,3 +1021,28 @@ class ComplianceOrderTests(TestCase):
     def test_keyword_filter_does_not_crash(self):
         result = self._run("compliance_list_targets", {"keyword": "IP"})
         self.assertTrue(result.ok, result.payload)
+
+
+class DanglingToolCallTests(TestCase):
+    """挂起后用户直接发新消息，不能让模型吃到没有结果的 tool_calls。"""
+
+    def test_missing_tool_reply_is_padded(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.agent import build_messages
+        from ai_assistant.models import Conversation, Message
+
+        user = get_user_model().objects.create_user("u1", "", "pwd-123456")
+        conversation = Conversation.objects.create(user=user, title="t")
+        Message.objects.create(
+            conversation=conversation,
+            role="assistant",
+            content="",
+            tool_calls=[{"id": "call_1", "type": "function",
+                         "function": {"name": "asset_ip_list", "arguments": "{}"}}],
+        )
+        messages = build_messages(conversation, "sys")
+        tool_messages = [m for m in messages if m["role"] == "tool"]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(tool_messages[0]["tool_call_id"], "call_1")
+        self.assertIn("skipped", tool_messages[0]["content"])

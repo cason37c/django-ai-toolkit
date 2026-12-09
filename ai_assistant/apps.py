@@ -18,6 +18,15 @@ class AIAssistantConfig(AppConfig):
         # 2) 合规策略自身的工具（查/改 DataPolicy）
         from . import compliance_tools  # noqa: F401
 
+        # 模型配置变更后让缓存立刻失效
+        from django.db.models.signals import post_delete, post_save
+
+        from .conf import invalidate_cache
+        from .models import LLMConfig
+
+        post_save.connect(lambda **kw: invalidate_cache(), sender=LLMConfig, dispatch_uid="llm_cfg_save")
+        post_delete.connect(lambda **kw: invalidate_cache(), sender=LLMConfig, dispatch_uid="llm_cfg_del")
+
         # 3) 只有装了 admin 的项目才启用后台工具
         if "django.contrib.admin" in settings.INSTALLED_APPS:
             from .contrib.admin import introspection  # noqa: F401  注册 admin provider

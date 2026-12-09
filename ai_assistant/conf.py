@@ -2,7 +2,18 @@
 
 配置键统一用 ``AI_ASSISTANT``。
 """
+import time
+
 from django.conf import settings
+
+# 配置读得非常频繁（一轮对话好几次），用短 TTL 缓存挡住重复查询；
+# 后台保存 LLMConfig 时通过信号立刻失效。
+_CACHE: dict = {}
+_TTL = 60.0
+
+
+def invalidate_cache() -> None:
+    _CACHE.clear()
 
 DEFAULTS = {
     "LLM_BASE_URL": "https://api.deepseek.com",
@@ -48,6 +59,12 @@ def _db_overrides() -> dict:
 
     if not apps.ready:
         return {}
+
+    now = time.monotonic()
+    cached = _CACHE.get("overrides")
+    if cached and cached[0] > now:
+        return cached[1]
+
     try:
         from .models import LLMConfig
 
@@ -55,8 +72,11 @@ def _db_overrides() -> dict:
     except Exception:
         return {}
     if active is None:
+        _CACHE["overrides"] = (now + _TTL, {})
         return {}
-    return active.as_settings()
+    value = active.as_settings()
+    _CACHE["overrides"] = (now + _TTL, value)
+    return value
 
 
 def ai_setting(key: str):

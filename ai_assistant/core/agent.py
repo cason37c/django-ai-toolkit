@@ -107,7 +107,24 @@ def build_messages(conversation: Conversation, system_prompt: str) -> list[dict]
     rows = rows[start:]
 
     messages: list[dict] = [{"role": "system", "content": system_prompt}]
+    pending_calls: list[str] = []
+
+    def flush_pending() -> None:
+        """assistant 发起但没等到结果的调用，补一条说明，避免模型 400。"""
+        for call_id in pending_calls:
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call_id,
+                    "content": '{"ok": false, "error": {"code": "skipped", '
+                    '"message": "用户没有确认这次操作，已跳过"}}',
+                }
+            )
+        pending_calls.clear()
+
     for row in rows:
+        if row.role != "tool":
+            flush_pending()
         if row.role == "tool":
             messages.append(
                 {
@@ -120,9 +137,11 @@ def build_messages(conversation: Conversation, system_prompt: str) -> list[dict]
             item: dict = {"role": "assistant", "content": row.content or ""}
             if row.tool_calls:
                 item["tool_calls"] = row.tool_calls
+                pending_calls.extend(c.get("id", "") for c in row.tool_calls if c.get("id"))
             messages.append(item)
         elif row.role == "user":
             messages.append({"role": "user", "content": row.content})
+    flush_pending()
     return messages
 
 
@@ -257,7 +276,12 @@ def resume_after_action(
             },
         )
 
-    ui = build_ui(spec, payload) if spec is not None else None
+    # 卡片给授权用户看，应该用完整数据；只有喂给模型的才是过滤后的
+    try:
+        display_payload = result.payload
+    except NameError:  # 用户拒绝时没有执行结果
+        display_payload = payload
+    ui = build_ui(spec, display_payload) if spec is not None else None
     yield ev(
         "action_result",
         {
