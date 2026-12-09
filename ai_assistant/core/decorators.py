@@ -168,6 +168,7 @@ def business_tool(
     check: Callable | None = None,
     data_target: str = "",
     view: str = "",
+    serializer=None,
 ):
     """把一个普通函数暴露给 AI，参数 schema 从签名自动生成。
 
@@ -181,10 +182,29 @@ def business_tool(
         from .toolbox import register_tool
 
         summary, param_docs = _split_docstring(func.__doc__ or "")
-        parameters = _schema_from_signature(func, param_docs)
+        if serializer is not None:
+            # 项目规范：参数以序列化器为准，别再手写 schema
+            from .drf_schema import serializer_to_schema
+
+            parameters = serializer_to_schema(serializer)
+        else:
+            parameters = _schema_from_signature(func, param_docs)
 
         def handler(ctx):
-            return func(ctx.user, **ctx.args)
+            data = ctx.args or {}
+            if serializer is not None:
+                instance = serializer(data=data)
+                if not instance.is_valid():
+                    return {
+                        "ok": False,
+                        "error": {"code": "invalid_arguments",
+                                  "message": "; ".join(
+                                      f"{k}: {'; '.join(v) if isinstance(v, list) else v}"
+                                      for k, v in instance.errors.items()
+                                  )},
+                    }
+                data = instance.validated_data
+            return func(ctx.user, **data)
 
         register_tool(
             name=name or func.__name__,

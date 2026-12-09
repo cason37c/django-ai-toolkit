@@ -433,3 +433,46 @@ def asset_ip_stats(user, zone_id: int = 0):
         },
         "message": f"共 {total} 条登记，已分配 {allocated}，保留 {reserved}",
     }
+
+
+# ---------------------------------------------------------------------------
+# 项目规范写法：参数用序列化器定义，装饰器自动转成 JSON Schema
+# ---------------------------------------------------------------------------
+from rest_framework import serializers as _serializers
+
+
+class IpQuerySerializer(_serializers.Serializer):
+    zone_id = _serializers.IntegerField(
+        required=False, label="网络区域", help_text="留空表示全部区域"
+    )
+    status = _serializers.ChoiceField(
+        choices=["allocated", "reserved"],
+        required=False,
+        label="状态",
+        help_text="只统计某一状态的地址",
+    )
+
+
+@business_tool(
+    title="按条件查询 IP 台账",
+    module="资产管理",
+    serializer=IpQuerySerializer,
+    data_target="assets.ipaddress",
+)
+def asset_ip_query(user, zone_id=None, status=""):
+    """按区域或状态统计 IP 台账。"""
+    ips = services.visible_ips(user)
+    if zone_id:
+        ips = ips.filter(subnet__zone_id=zone_id)
+    if status:
+        ips = ips.filter(status=status)
+
+    rows = [
+        {"address": ip.address, "status": ip.get_status_display(), "hostname": ip.hostname or "—"}
+        for ip in ips[:50]
+    ]
+    return {
+        "ok": True,
+        "data": {"count": len(rows), "rows": rows},
+        "message": f"匹配 {len(rows)} 条",
+    }
