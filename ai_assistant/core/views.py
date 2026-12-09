@@ -71,7 +71,6 @@ def _sse(generator, trace_id: str | None = None) -> StreamingHttpResponse:
     response["Cache-Control"] = "no-cache, no-transform"
     response["X-Accel-Buffering"] = "no"
     response["X-Trace-Id"] = trace_id
-    response["X-AI-Trace-Id"] = trace_id  # 兼容旧调用方
     return response
 
 
@@ -180,7 +179,7 @@ class ChatView(AIViewMixin, APIView):
             page_context=page_context,
             surface=getattr(request, "ai_surface", "admin"),
         )
-        return _sse(generator, getattr(request, "ai_trace_id", None))
+        return _sse(generator, getattr(request, "trace_id", None))
 
 
 class PendingActionView(AIViewMixin, APIView):
@@ -233,7 +232,7 @@ class PendingActionView(AIViewMixin, APIView):
             approved=self.approved,
             surface=getattr(request, "ai_surface", "admin"),
         )
-        return _sse(generator, getattr(request, "ai_trace_id", None))
+        return _sse(generator, getattr(request, "trace_id", None))
 
 
 class ConfirmActionView(PendingActionView):

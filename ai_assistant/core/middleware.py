@@ -1,7 +1,7 @@
 """请求级链路追踪。
 
 trace id 是跨领域的：AI 接口、业务接口、后台页面都该有，
-所以响应头用通用的 ``X-Trace-Id``（旧名 ``X-AI-Trace-Id`` 仍然接受，向后兼容）。
+请求/响应头统一用 ``X-Trace-Id``。
 """
 from __future__ import annotations
 
@@ -38,13 +38,8 @@ class TraceMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        trace_id = (
-            request.headers.get("X-Trace-Id")
-            or request.headers.get("X-AI-Trace-Id")  # 兼容旧名
-            or new_trace_id()
-        )
+        trace_id = request.headers.get("X-Trace-Id") or new_trace_id()
         request.trace_id = trace_id
-        request.ai_trace_id = trace_id  # 兼容旧代码
         token = set_trace(trace_id)
 
         path = request.path
@@ -85,6 +80,3 @@ class TraceMiddleware:
         reset_trace(token)
         return response
 
-
-# 旧名字，settings 里已有引用，保留避免破坏
-AITraceMiddleware = TraceMiddleware

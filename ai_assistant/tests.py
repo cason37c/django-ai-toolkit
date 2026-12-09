@@ -682,7 +682,7 @@ class LoggingTests(TestCase):
         response = self.client.get(
             "/api/ai/capabilities/?scope=assistant",
             HTTP_AUTHORIZATION=f"Bearer {self.token}",
-            HTTP_X_AI_TRACE_ID="custom-trace-1",
+            HTTP_X_TRACE_ID="custom-trace-1",
         )
         self.assertEqual(response["X-Trace-Id"], "custom-trace-1")
 
