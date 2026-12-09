@@ -7,7 +7,7 @@
 ## 环境准备
 
 ```bash
-git clone <repo>
+git clone https://github.com/cason37c/django-ai-toolkit.git
 cd ai-admin-assistant
 
 python -m venv .venv

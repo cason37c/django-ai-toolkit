@@ -23,6 +23,12 @@ theme = ["django-unfold>=0.81"]
 # 本地开发
 dev = ["djangorestframework-simplejwt>=5.5"]
 
+[project.urls]
+Homepage = "https://github.com/cason37c/django-ai-toolkit"
+Repository = "https://github.com/cason37c/django-ai-toolkit"
+Issues = "https://github.com/cason37c/django-ai-toolkit/issues"
+Changelog = "https://github.com/cason37c/django-ai-toolkit/blob/main/CHANGELOG.md"
+
 [tool.setuptools.packages.find]
 include = ["ai_assistant*"]
 
