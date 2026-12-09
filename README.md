@@ -3,9 +3,25 @@
 把任意 Django 项目变成"AI 能查、能操作"的系统：工具从项目里**自动推导**，写操作走
 人工确认，结果直接渲染成卡片而不是一段 Markdown。装到新项目只需要三步。
 
-- 内核：Django 4.2+ / Python 3.10+，不依赖 admin、不依赖 DRF
+- 内核：Django 4.2+ / Python 3.10+ / DRF，不依赖 admin（不装 admin 就只有业务面）
 - 模型：任意 OpenAI 兼容端点（DeepSeek / OpenAI / 通义 / vLLM / Ollama）
 - 前端：Vue 3，产物已构建好，后台自动注入、业务 SPA 直接 import
+
+> **第一次接触？** 直接看 [快速开始](docs/quickstart.md)：装包、配置、写第一个工具。
+
+## 这个仓库里有什么
+
+| 目录 | 是什么 | 会打包发布吗 |
+|---|---|---|
+| `ai_assistant/` | **框架本体** | 会（`django-ai-toolkit`） |
+| `assets/` | 示例业务（IP 资产管理） | 不会 |
+| `console/` `webapp/` | 示例项目的后台定制与 SPA 外壳 | 不会 |
+| `testapp/` | 框架自测用的最小业务 app | 不会 |
+| `docs/` `evals/` | 文档与评测题库 | 不会 |
+| `frontend/` | 面板与 SPA 前端源码 | 产物随包发布 |
+
+只想用框架：`pip install django-ai-toolkit`，按快速开始接入；
+想跑完整演示：按下面「本地运行」启动示例项目。
 
 ## 两种使用面（surface）
 
