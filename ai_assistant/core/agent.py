@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from ..conf import ai_settings
 from .executor import build_request, execute
+from .retrieval import select_tools
 from .providers import build_tools, capabilities
 from .llm import LLMError, LLMNotConfigured, stream_chat
 from .log import current_trace, get_logger, log_event
@@ -318,6 +319,33 @@ def resume_after_action(
 def _run_loop(conversation: Conversation, user, surface: str = "admin") -> Generator[dict, None, None]:
     request = build_request(user)
     specs = build_tools(request, surface)
+
+    # 工具多了就只发相关的：控制 token 与选择准确率
+    retrieval = ai_settings()["TOOL_RETRIEVAL"]
+    if retrieval["ENABLED"] and len(specs) > retrieval["THRESHOLD"]:
+        query = (
+            conversation.messages.filter(role="user")
+            .order_by("-id")
+            .values_list("content", flat=True)
+            .first()
+            or ""
+        )
+        selected = select_tools(
+            specs,
+            query,
+            top_k=retrieval["TOP_K"],
+            always=retrieval["ALWAYS"],
+        )
+        if len(selected) < len(specs):
+            log_event(
+                log,
+                "tools.retrieved",
+                total=len(specs),
+                selected=len(selected),
+                query=query[:40],
+            )
+            specs = selected
+
     specs_by_name = {s.name: s for s in specs}
     tool_payload = [s.to_openai() for s in specs]
     system_prompt = build_system_prompt(user, specs, conversation.page_context, surface)

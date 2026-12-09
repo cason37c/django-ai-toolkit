@@ -33,6 +33,13 @@ DEFAULTS = {
     "EXCLUDE_MODELS": [],
     "INCLUDE_ONLY_MODELS": [],
     "MAX_TOOLS_PER_TURN": 48,
+    # 工具检索：工具数超过阈值时只发相关的 TOP_K 个给模型，控制 token 与选择准确率
+    "TOOL_RETRIEVAL": {
+        "ENABLED": True,
+        "THRESHOLD": 20,     # 超过这么多工具才启用
+        "TOP_K": 12,
+        "ALWAYS": [],         # 每次都必带的工具名
+    },
     "PANEL_ENABLED": True,
     "PANEL_TITLE": "AI 助手",
     "SYSTEM_PROMPT_EXTRA": "",

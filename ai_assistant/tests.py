@@ -1181,3 +1181,44 @@ class UnregisteredToolCheckTests(TestCase):
 
         issues = [i for i in check_ai_tools_registered(None) if i.id == "ai_assistant.W001"]
         self.assertEqual(issues, [])
+
+
+class ToolRetrievalTests(TestCase):
+    """工具多了要能按问题挑出相关的几个，控制 token。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.executor import build_request
+        from ai_assistant.core.providers import build_tools
+
+        User = get_user_model()
+        user = User.objects.create_superuser("root", "", "pwd-123456")
+        self.specs = build_tools(build_request(user), "admin")
+
+    def test_picks_action_tool_for_allocation_question(self):
+        from ai_assistant.core.retrieval import select_tools
+
+        picked = select_tools(self.specs, "给 10.20.1.0/24 分配一个 IP", top_k=8)
+        names = {spec.name for spec in picked}
+        self.assertIn("asset_ip_allocate", names)
+        self.assertLessEqual(len(picked), 8)
+
+    def test_picks_switch_tool_for_switch_question(self):
+        from ai_assistant.core.retrieval import select_tools
+
+        picked = select_tools(self.specs, "AI 助手现在开着吗", top_k=8)
+        self.assertIn("assistant_switch_status", {spec.name for spec in picked})
+
+    def test_unrelated_question_is_still_bounded(self):
+        from ai_assistant.core.retrieval import select_tools
+
+        picked = select_tools(self.specs, "今天天气怎么样", top_k=8)
+        self.assertLessEqual(len(picked), 8)
+        self.assertGreater(len(picked), 0)
+
+    def test_short_list_is_returned_untouched(self):
+        from ai_assistant.core.retrieval import select_tools
+
+        small = self.specs[:5]
+        self.assertEqual(select_tools(small, "随便问问", top_k=8), small)
