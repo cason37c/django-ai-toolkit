@@ -223,8 +223,44 @@ UNFOLD = {
         "show_all_applications": False,
         "navigation": [
             {
-                "title": "用户与权限",
+                "title": "AI 助手",
                 "separator": False,
+                "items": [
+                    {
+                        "title": "模型配置",
+                        "icon": "tune",
+                        "link": reverse_lazy("admin:ai_assistant_llmconfig_changelist"),
+                    },
+                    {
+                        "title": "数据合规策略",
+                        "icon": "shield",
+                        "link": reverse_lazy("admin:ai_assistant_datapolicy_changelist"),
+                    },
+                    {
+                        "title": "开关",
+                        "icon": "power_settings_new",
+                        "link": reverse_lazy("admin:ai_assistant_assistantstate_changelist"),
+                    },
+                    {
+                        "title": "待确认操作",
+                        "icon": "pending_actions",
+                        "link": reverse_lazy("admin:ai_assistant_pendingaction_changelist"),
+                    },
+                    {
+                        "title": "会话记录",
+                        "icon": "forum",
+                        "link": reverse_lazy("admin:ai_assistant_conversation_changelist"),
+                    },
+                    {
+                        "title": "工具审计",
+                        "icon": "receipt_long",
+                        "link": reverse_lazy("admin:ai_assistant_toolaudit_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "用户与权限",
+                "separator": True,
                 "items": [
                     {
                         "title": "用户",

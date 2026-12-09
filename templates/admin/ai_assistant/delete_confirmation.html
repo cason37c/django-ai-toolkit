@@ -1,0 +1,10 @@
+{% extends "admin/delete_confirmation.html" %}
+
+{% block content %}
+  <p class="panel-note">
+    <strong>删除后无法恢复。</strong>
+    如果是想“临时停用”，请取消勾选「启用」而不是删除——停用随时可以改回来，
+    删除会连同它下面的字段规则一起消失。
+  </p>
+  {{ block.super }}
+{% endblock %}

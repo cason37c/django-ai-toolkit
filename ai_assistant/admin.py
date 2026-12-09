@@ -20,22 +20,21 @@ from .models import (
     ToolAudit,
 )
 
-PENDING_COLORS = {
-    "pending": "#b45309",
-    "running": "#2563eb",
-    "executed": "#16a34a",
-    "rejected": "#6b7280",
-    "expired": "#6b7280",
-    "failed": "#dc2626",
+PENDING_TONES = {
+    "pending": "warn",
+    "running": "info",
+    "executed": "ok",
+    "rejected": "muted",
+    "expired": "muted",
+    "failed": "danger",
 }
 
-AUDIT_COLORS = {"success": "#16a34a", "failed": "#dc2626"}
+AUDIT_TONES = {"success": "ok", "failed": "danger"}
 
 
-def _badge(text: str, color: str):
-    return format_html(
-        '<span style="color:{};font-weight:600">{}</span>', color, text
-    )
+def _badge(text: str, tone: str):
+    """统一的状态徽章，配色由 admin.css 的 .badge--* 控制。"""
+    return format_html('<span class="badge badge--{}">{}</span>', tone, text)
 
 
 
@@ -119,7 +118,7 @@ class PendingActionAdmin(UnfoldModelAdmin):
 
     @admin.display(description="状态", ordering="status")
     def status_badge(self, obj):
-        return _badge(obj.get_status_display(), PENDING_COLORS.get(obj.status, "#6b7280"))
+        return _badge(obj.get_status_display(), PENDING_TONES.get(obj.status, "muted"))
 
     def has_add_permission(self, request):
         return False
@@ -138,7 +137,7 @@ class ToolAuditAdmin(UnfoldModelAdmin):
 
     @admin.display(description="结果", ordering="status")
     def result_badge(self, obj):
-        return _badge(obj.get_status_display(), AUDIT_COLORS.get(obj.status, "#6b7280"))
+        return _badge(obj.get_status_display(), AUDIT_TONES.get(obj.status, "muted"))
 
     def has_add_permission(self, request):
         return False
@@ -169,6 +168,7 @@ class LLMConfigForm(forms.ModelForm):
 @admin.register(LLMConfig)
 class LLMConfigAdmin(UnfoldModelAdmin):
     form = LLMConfigForm
+    delete_confirmation_template = "admin/ai_assistant/delete_confirmation.html"
     list_display = (
         "name",
         "model_name",
@@ -336,6 +336,7 @@ class DataPolicyForm(forms.ModelForm):
 @admin.register(DataPolicy)
 class DataPolicyAdmin(UnfoldModelAdmin):
     form = DataPolicyForm
+    delete_confirmation_template = "admin/ai_assistant/delete_confirmation.html"
     list_display = ("target_label", "mode", "is_active", "updated_at")
     list_filter = ("mode", "is_active")
     search_fields = ("target", "note")

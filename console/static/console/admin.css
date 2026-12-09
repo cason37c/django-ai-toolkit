@@ -41,3 +41,40 @@ html.dark select {
 .fcl__name { font-size: 13px; color: #111827; }
 .fcl__box { width: 16px; height: 16px; }
 .fcl__empty { font-size: 12px; color: #9ca3af; }
+
+
+/* ---- 统一的状态徽章：绿=正常、橙=待处理、红=异常、灰=中性 ---- */
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.badge--ok      { background: #dcfce7; color: #15803d; }
+.badge--warn    { background: #fef3c7; color: #b45309; }
+.badge--danger  { background: #fee2e2; color: #b91c1c; }
+.badge--muted   { background: #f1f5f9; color: #64748b; }
+.badge--info    { background: #dbeafe; color: #1d4ed8; }
+html.dark .badge--ok     { background: #14532d; color: #bbf7d0; }
+html.dark .badge--warn   { background: #78350f; color: #fde68a; }
+html.dark .badge--danger { background: #7f1d1d; color: #fecaca; }
+html.dark .badge--muted  { background: #1f2937; color: #9ca3af; }
+html.dark .badge--info   { background: #1e3a8a; color: #bfdbfe; }
+
+/* 模型页顶部的引导条 */
+.panel-note {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.6;
+}
+html.dark .panel-note { background: #1b1d21; border-color: #33373d; color: #9aa0a6; }
+.panel-note strong { color: #0f172a; }
+html.dark .panel-note strong { color: #e8eaed; }
