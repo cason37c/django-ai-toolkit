@@ -471,10 +471,23 @@ class AssistantStateAdmin(UnfoldModelAdmin):
     list_display = ("__str__", "enabled", "note", "updated_at")
     fieldsets = (
         (
-            "总开关",
+            "总开关（紧急操作）",
             {
-                "fields": ("enabled", "note", "tool_discovery_enabled", "max_steps"),
-                "description": "关掉之后所有 AI 接口都会拒绝请求（包括后台面板和业务端），并提示停用原因。",
+                "fields": ("enabled", "note"),
+                "description": (
+                    "关掉之后所有 AI 接口都会拒绝请求（包括后台面板和业务端），"
+                    "并显示停用原因。这是应急处置用的开关，保存即生效。"
+                ),
+            },
+        ),
+        (
+            "运行参数",
+            {
+                "fields": ("tool_discovery_enabled", "max_steps"),
+                "description": (
+                    "调优用的参数，不影响开关。开启工具发现后步数会自动提高到 10，"
+                    "因为每次交互要多做两次元工具调用。"
+                ),
             },
         ),
     )

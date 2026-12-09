@@ -13,6 +13,9 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+# 单个观察文件最多 5MB，超了就滚动一份，避免长期运行无限增长
+MAX_BYTES = 5 * 1024 * 1024
+
 
 def _log_path() -> Path:
     base = Path(getattr(settings, "BASE_DIR", ".")) / "logs"
@@ -31,7 +34,13 @@ def record(*, user, question: str, in_scope: bool, reason: str, surface: str) ->
             "in_scope": in_scope,
             "reason": reason,
         }
-        with _log_path().open("a", encoding="utf-8") as handle:
+        path = _log_path()
+        if path.exists() and path.stat().st_size > MAX_BYTES:
+            backup = path.with_suffix(".jsonl.1")
+            backup.unlink(missing_ok=True)
+            path.replace(backup)
+
+        with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(line, ensure_ascii=False) + "\n")
     except Exception:  # pragma: no cover - 观察数据不能影响业务
         logger.warning("scope 观察记录写入失败", exc_info=True)
