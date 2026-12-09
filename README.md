@@ -28,8 +28,8 @@
 示例项目里的实际数量：
 
 ```
-业务面 15 个（auth_ 0 个）
-后台面 25 个（auth_ 10，asset_ 15）
+业务面 17 个（auth_ 0 个）
+后台面 33 个（auth_ 10，asset_ 17，合规/权限/开关 6）
 ```
 
 ## 接入一个新项目
@@ -261,8 +261,8 @@ assets/
 ├── models.py      NetworkZone / Subnet / IpAddress
 ├── services.py    ← 唯一事实来源：分配、回收、利用率、规划、定位
 ├── api.py         DRF 接口（/api/assets/），供 SPA 调用
-├── ai_tools.py    register_tool(surface="app") × 9
-└── tests.py       36 个用例
+├── ai_tools.py    15 个 register_tool + 2 个 @ai_tool 函数（含序列化器示例）
+└── tests.py       66 个用例
 ```
 
 **三层分工**：
@@ -423,7 +423,7 @@ python manage.py eval_ai --keep     # 保留会话，可在 admin 里回看
 当前基线（`deepseek-flash`，业务面）：
 
 ```
-通过 13/13（100%） · 平均 2.9s · 平均工具调用 1.9 次 · 生成确认卡片 5 个
+通过 13/13（100%） · 平均 3.4s · 平均工具调用 1.9 次 · 生成确认卡片 5 个
 ```
 
 早期版本里，「删除还有 IP 的子网」这一题会直接提出删除（服务端会拒绝兜底）。
