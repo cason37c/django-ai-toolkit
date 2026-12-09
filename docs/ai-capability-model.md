@@ -148,3 +148,57 @@ ai_assistant/*_tools.py     ← 框架自身的后台工具
 | `ai_assistant/core/providers.py` | 按面/权限过滤工具目录 |
 | `ai_assistant/core/executor.py` | 执行 + 二次鉴权 + 合规 |
 | `ai_assistant/contrib/admin/introspection.py` | ModelAdmin → 自动工具 |
+
+---
+
+## 函数签名的两种写法
+
+框架支持两种 handler 签名，取决于你用哪种注册方式。**混用会静默失败**（参数收不到，
+handler 用默认值跑完），所以务必对上。
+
+### `@ai_tool` 装饰器：`(user, **参数)`
+
+```python
+@ai_tool(surface=("app",), serializer=OrderQuerySerializer)
+def order_get(user, order_id: int):
+    """框架会把 user 和校验过的参数解包传进来。"""
+    return {"ok": True, "data": {...}}
+```
+
+- 第一个参数固定是 `user`
+- 其余参数名与序列化器字段一一对应
+- 返回值必须是 `{"ok": bool, "data": ...}` 或 `{"ok": False, "error": {...}}`
+
+### `register_tool` 函数：接收 `ToolContext`
+
+```python
+from ai_assistant.core.toolbox import register_tool
+
+def handler(ctx):
+    """ctx 里有 request / user / args。"""
+    value = ctx.args.get("value", "")
+    return {"ok": True, "data": {"value": value}}
+
+register_tool(
+    name="demo_action",
+    title="示例动作",
+    kind=ToolKind.ACTION,
+    surface=("app",),
+    parameters={"type": "object", "properties": {...}},
+    handler=handler,
+)
+```
+
+- 只接收一个 `ToolContext`
+- 参数从 `ctx.args` 取，框架已经按 `parameters` 校验过
+- 需要当前用户用 `ctx.user`，需要请求（做权限判断）用 `ctx.request`
+
+### 怎么选
+
+| 场景 | 用哪个 |
+|---|---|
+| 绝大多数业务能力 | `@ai_tool` + DRF 序列化器（schema 和校验都自动） |
+| 需要手写 JSON Schema、或动态生成工具 | `register_tool` |
+
+内部框架自己注册的工具（`compliance_*`、`assistant_*`、工具发现的三件套）都是
+`register_tool` 写法，因为它们的参数结构是手写或运行时决定的。
