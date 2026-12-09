@@ -16,7 +16,7 @@ class AIAssistantConfig(AppConfig):
         autodiscover_modules("ai_tools")
 
         # 2) 合规策略自身的工具（查/改 DataPolicy）
-        from . import compliance_tools  # noqa: F401
+        from . import compliance_tools, perm_tools  # noqa: F401
 
         # 模型配置变更后让缓存立刻失效
         from django.db.models.signals import post_delete, post_save

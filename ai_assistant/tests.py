@@ -1080,3 +1080,33 @@ class AssistantPermissionTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertIn("权限", response.json().get("detail", ""))
+
+
+class AiToolDecoratorTests(TestCase):
+    """@ai_tool 声明的方法应当自动变成工具，不需要额外注册。"""
+
+    def test_decorated_method_becomes_tool(self):
+        from django.contrib import admin
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.contrib.admin.introspection import build_admin_tools, clear_catalog
+        from ai_assistant.core.decorators import ToolKind, ai_tool
+
+        User = get_user_model()
+        original = admin.site._registry[User]
+
+        class DemoUserAdmin(admin.ModelAdmin):
+            @ai_tool(kind=ToolKind.QUERY, title="账号统计", description="统计账号数量")
+            def account_stats(self, request):
+                return {"ok": True, "data": {"count": 1}}
+
+        admin.site.unregister(User)
+        admin.site.register(User, DemoUserAdmin)
+        clear_catalog()
+        try:
+            names = {spec.name for spec in build_admin_tools()}
+            self.assertIn("auth_user_account_stats", names)
+        finally:
+            admin.site.unregister(User)
+            admin.site.register(User, original.__class__)
+            clear_catalog()
