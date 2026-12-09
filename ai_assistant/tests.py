@@ -1445,3 +1445,81 @@ class CoreToolsConfigTests(TestCase):
         finally:
             state.tool_discovery_enabled, state.core_tools = snapshot
             state.save()
+
+
+class BusinessSurfaceResumeTests(TestCase):
+    """业务面发起的动作，确认后要按业务面恢复（回归：surface 默认值曾写成 admin）。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Permission
+
+        from ai_assistant.core.decorators import ToolKind
+        from ai_assistant.core.toolbox import register_tool, unregister_tool
+        from ai_assistant.models import Conversation
+
+        User = get_user_model()
+        self.user = User.objects.create_user("biz", "", "pwd-123456")
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="ai_assistant", codename="use_assistant"
+            )
+        )
+        self.conversation = Conversation.objects.create(user=self.user, title="biz")
+        self.executed = []
+
+        def handler(ctx):
+            # register_tool 的 handler 接收 ToolContext
+            value = ctx.args.get("value", "")
+            self.executed.append(value)
+            return {"ok": True, "data": {"value": value}}
+
+        register_tool(
+            name="biz_action",
+            title="业务动作",
+            description="测试用的写操作。",
+            kind=ToolKind.ACTION,
+            module="测试",
+            surface=("app",),
+            parameters={
+                "type": "object",
+                "properties": {"value": {"type": "string", "title": "值"}},
+                "additionalProperties": False,
+            },
+            handler=handler,
+            confirm=True,
+        )
+        self.addCleanup(unregister_tool, "biz_action")
+
+    def test_resume_without_surface_uses_action_surface(self):
+        from ai_assistant.models import PendingAction
+
+        fake = FakeLLM(
+            {"tool_calls": [tool_call("call_biz", "biz_action", {"value": "done"})]},
+            {"content": "已经处理好了。"},
+        )
+
+        with patch("ai_assistant.core.agent.stream_chat", fake):
+            events = collect(
+                agent.start_turn(self.conversation, self.user, "执行一下", surface="app")
+            )
+
+        proposal = events_of(events, "action_proposal")
+        self.assertEqual(len(proposal), 1, "业务面应当能发起写操作")
+
+        pending = PendingAction.objects.get(pk=proposal[0]["action_id"])
+        self.assertEqual(pending.surface, "app")
+        self.assertEqual(self.executed, [], "挂起时不能执行")
+
+        # 关键：不传 surface，恢复时应沿用动作记录的面
+        with patch("ai_assistant.core.agent.stream_chat", fake):
+            collect(
+                agent.resume_after_action(
+                    self.conversation, self.user, pending, approved=True
+                )
+            )
+
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, "executed", pending.error)
+        self.assertEqual(pending.args, {"value": "done"}, "参数应在提议时落库")
+        self.assertEqual(self.executed, ["done"])
