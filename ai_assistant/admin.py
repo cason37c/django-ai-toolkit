@@ -4,10 +4,16 @@ from django import forms
 from django.contrib import admin, messages
 from django.utils.html import format_html
 
-from unfold.admin import ModelAdmin as UnfoldModelAdmin
+# 后台主题（django-unfold）是可选依赖：没装就用原生 admin 的样式
+try:  # pragma: no cover - 取决于安装环境
+    from unfold.admin import ModelAdmin as UnfoldModelAdmin
+    from unfold.admin import TabularInline as UnfoldTabularInline
+except ImportError:  # pragma: no cover
+    from django.contrib.admin import ModelAdmin as UnfoldModelAdmin
+    from django.contrib.admin import TabularInline as UnfoldTabularInline
+
 
 from .core.decorators import RiskLevel, ToolKind, ai_tool
-from unfold.admin import TabularInline as UnfoldTabularInline
 
 from .models import (
     AssistantState,

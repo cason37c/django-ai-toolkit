@@ -15,8 +15,16 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
-from rest_framework_simplejwt.tokens import RefreshToken
+# JWT 是可选依赖：不装 simplejwt 时只能用后台 session 登录
+try:  # pragma: no cover - 取决于安装环境
+    from rest_framework_simplejwt.authentication import JWTAuthentication
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    HAS_JWT = True
+except ImportError:  # pragma: no cover
+    JWTAuthentication = None
+    RefreshToken = None
+    HAS_JWT = False
 
 from . import agent
 from ..conf import ai_settings
@@ -86,7 +94,7 @@ class AIViewMixin:
     surface 由请求头 ``X-AI-Surface`` 指定，缺省 admin（兼容旧面板）。
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [JWTAuthentication] if HAS_JWT else [SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
     def initial(self, request, *args, **kwargs):
@@ -129,6 +137,15 @@ class BootstrapView(APIView):
             raise PermissionDenied("AI 助手已被管理员停用")
         if not request.user.has_perm("ai_assistant.use_assistant"):
             raise PermissionDenied("你的账号没有使用 AI 助手的权限")
+        if not HAS_JWT:
+            return Response(
+                {
+                    "detail": "未安装 djangorestframework-simplejwt，"
+                    "后台面板请用 session 登录，或安装 django-ai-toolkit[api]"
+                },
+                status=status.HTTP_501_NOT_IMPLEMENTED,
+            )
+
         refresh = RefreshToken.for_user(request.user)
         refresh.set_exp(lifetime=timedelta(minutes=ACCESS_TOKEN_MINUTES))
         refresh.access_token.set_exp(lifetime=timedelta(minutes=ACCESS_TOKEN_MINUTES))

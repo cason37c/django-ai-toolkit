@@ -27,3 +27,7 @@ dist/
 
 # 本地验证用的干净环境
 .ci-venv/
+
+# 基础安装验证用的临时环境
+.base-venv/
+.basecheck/
