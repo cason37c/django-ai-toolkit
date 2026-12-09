@@ -81,3 +81,18 @@ def ai_tool(
         return func
 
     return decorator
+
+
+def admin_tool(**kwargs) -> Callable:
+    """声明「后台能力」：标在 ModelAdmin 方法上，只在后台面出现。
+
+    命名上把两条链路分开：
+
+    * ``@admin_tool`` —— 后台能力。挂在 ModelAdmin 上，权限走
+      ``has_view/change/add/delete_permission``，工具只进后台面。
+    * ``@ai_tool``    —— 业务能力的通用标记（历史名），挂在业务 service 上，
+      通过 ``register_tool`` 进业务注册表。业务侧不要用它标 ModelAdmin。
+
+    当前两者共用同一份元数据标记，后续若需要物理隔离，再拆成两个标记。
+    """
+    return ai_tool(**kwargs)

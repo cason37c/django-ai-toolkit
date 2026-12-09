@@ -6,7 +6,7 @@ from django.utils.html import format_html
 
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 
-from .core.decorators import RiskLevel, ToolKind, ai_tool
+from .core.decorators import RiskLevel, ToolKind, admin_tool
 from unfold.admin import TabularInline as UnfoldTabularInline
 
 from .models import (
@@ -454,7 +454,7 @@ class AssistantStateAdmin(UnfoldModelAdmin):
         ),
     )
 
-    @ai_tool(
+    @admin_tool(
         kind=ToolKind.QUERY,
         name="assistant_switch_status",
         title="查看 AI 助手开关",
@@ -468,7 +468,7 @@ class AssistantStateAdmin(UnfoldModelAdmin):
             "message": f"AI 助手当前{'已启用' if state.enabled else '已停用'}",
         }
 
-    @ai_tool(
+    @admin_tool(
         kind=ToolKind.ACTION,
         name="assistant_switch_toggle",
         title="启用或停用 AI 助手",
