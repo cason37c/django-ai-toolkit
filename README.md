@@ -20,6 +20,7 @@
 | `assets/` | 示例业务（IP 资产管理） | 不会 |
 | `console/` `webapp/` | 示例项目的后台定制与 SPA 外壳 | 不会 |
 | `testapp/` | 框架自测用的最小业务 app | 不会 |
+| `examples/minimal/` | 最小可运行示例（只用主包） | 不会 |
 | `docs/` `evals/` | 文档与评测题库 | 不会 |
 | `frontend/` | 面板与 SPA 前端源码 | 产物随包发布 |
 

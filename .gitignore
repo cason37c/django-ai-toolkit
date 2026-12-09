@@ -35,3 +35,9 @@ dist/
 # 快速开始验证用的临时项目
 .qs-venv/
 .qscheck/
+
+# 示例项目跑出来的数据库
+examples/minimal/db.sqlite3
+
+# 本地基础安装验证环境
+.ci2-venv/
