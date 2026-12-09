@@ -54,7 +54,6 @@ class ConsoleUserAdmin(UserAdmin, UnfoldModelAdmin):
     )
     list_filter = ("is_active", "is_staff", "is_superuser", "groups", AIAccessFilter)
     list_display_links = ("username",)
-    list_filter = ("is_active", "is_staff", "is_superuser", "groups")
     list_per_page = 25
     ordering = ("-date_joined",)
     search_fields = ("username", "first_name", "last_name", "email")
