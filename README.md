@@ -10,6 +10,7 @@
 - 前端：Vue 3，产物已构建好，后台自动注入、业务 SPA 直接 import
 
 > **第一次接触？** 直接看 [快速开始](docs/quickstart.md)：装包、配置、写第一个工具。
+> 想参与开发见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 这个仓库里有什么
 
