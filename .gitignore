@@ -19,3 +19,8 @@ frontend/package-lock.json
 .idea/
 *.lock
 .git/
+# 打包产物
+build/
+dist/
+*.egg-info/
+.pip-cache/
