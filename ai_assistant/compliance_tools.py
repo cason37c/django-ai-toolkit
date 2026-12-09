@@ -67,10 +67,12 @@ register_tool(
 # 查询：某个对象当前是什么策略
 # ---------------------------------------------------------------------------
 def _spec_for(target: str):
+    """按工具名或中文标题找工具（唯一实现，resolve_target 也复用）。"""
     from .core.toolbox import all_registered
 
+    key = str(target).strip()
     for spec in all_registered():
-        if spec.name == target:
+        if spec.name == key or spec.title == key:
             return spec
     return None
 
@@ -378,11 +380,9 @@ def resolve_target(raw: str) -> dict | None:
     item = _target_index().get(key)
     if item is not None:
         return item
-    from .core.toolbox import all_registered
-
-    for spec in all_registered():
-        if spec.name == key or spec.title == key:
-            return {"target": spec.name, "name": spec.title, "module": spec.module, "fields": []}
+    spec = _spec_for(key)
+    if spec is not None:
+        return {"target": spec.name, "name": spec.title, "module": spec.module, "fields": []}
     return None
 
 
