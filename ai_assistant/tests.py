@@ -1265,3 +1265,46 @@ class ScopeGuardTests(TestCase):
         text = "".join(e["data"].get("text", "") for e in events if e["event"] == "token")
         self.assertIn("不在我的职责范围内", text)
         self.assertFalse(any(e["event"] == "tool_start" for e in events))
+
+
+class ScopeCorpusTests(TestCase):
+    """用 evals/scope.json 的负样本验证话题边界，避免误伤。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.executor import build_request
+        from ai_assistant.core.providers import build_tools
+
+        User = get_user_model()
+        user = User.objects.create_user("u4", "", "pwd-123456")
+        staff = User.objects.create_superuser("u4staff", "", "pwd-123456")
+        self.specs = {
+            "app": build_tools(build_request(user), "app"),
+            "admin": build_tools(build_request(staff), "admin"),
+        }
+
+    def test_corpus(self):
+        import json
+        from pathlib import Path
+
+        from django.conf import settings
+
+        from ai_assistant.core.scope import is_in_scope
+
+        path = Path(settings.BASE_DIR) / "evals" / "scope.json"
+        items = json.loads(path.read_text(encoding="utf-8"))
+
+        failures = []
+        for item in items:
+            expected = item["in_scope"]
+            specs = self.specs[item.get("surface", "app")]
+            actual, reason = is_in_scope(
+                item["ask"], specs, has_history=item.get("needs_history", False)
+            )
+            if actual != expected:
+                failures.append(
+                    f"{item['ask']} 期望 {expected} 实际 {actual}（{reason}）"
+                )
+
+        self.assertEqual(failures, [], "话题边界判断有偏差：\n" + "\n".join(failures))

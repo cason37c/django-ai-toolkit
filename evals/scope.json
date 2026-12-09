@@ -1,0 +1,80 @@
+[
+  {
+    "ask": "1+1=2 是不是正确的",
+    "in_scope": false,
+    "note": "数学题，与系统无关"
+  },
+  {
+    "ask": "今天天气怎么样",
+    "in_scope": false,
+    "note": "天气"
+  },
+  {
+    "ask": "帮我写一首诗",
+    "in_scope": false,
+    "note": "创作类"
+  },
+  {
+    "ask": "用 python 写个快速排序",
+    "in_scope": false,
+    "note": "编程题"
+  },
+  {
+    "ask": "讲个笑话",
+    "in_scope": false,
+    "note": "闲聊"
+  },
+  {
+    "ask": "明天是星期几",
+    "in_scope": false,
+    "note": "通用知识"
+  },
+  {
+    "ask": "南方中心有哪些子网",
+    "in_scope": true,
+    "note": "命中子网工具"
+  },
+  {
+    "ask": "10.20.1.1 是谁在用",
+    "in_scope": true,
+    "note": "IP 地址，靠领域词命中"
+  },
+  {
+    "ask": "给 10.20.1.0/24 分配一个 IP，主机名 test-01",
+    "in_scope": true,
+    "note": "写操作"
+  },
+  {
+    "ask": "删除子网 10.30.1.0/24",
+    "in_scope": true,
+    "note": "写操作"
+  },
+  {
+    "ask": "你能做什么",
+    "in_scope": true,
+    "note": "能力问题，走确定性回答"
+  },
+  {
+    "ask": "你好",
+    "in_scope": true,
+    "note": "寒暄"
+  },
+  {
+    "ask": "把张三的 AI 助手关掉",
+    "in_scope": true,
+    "note": "权限工具只在后台面",
+    "surface": "admin"
+  },
+  {
+    "ask": "那台打印机呢",
+    "in_scope": true,
+    "needs_history": true,
+    "note": "指代上文的追问，不能误伤"
+  },
+  {
+    "ask": "昨天那个再查一下",
+    "in_scope": true,
+    "needs_history": true,
+    "note": "指代上文的追问"
+  }
+]

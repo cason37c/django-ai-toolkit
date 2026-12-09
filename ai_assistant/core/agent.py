@@ -220,7 +220,8 @@ def start_turn(
     # strict 模式：明显越界的问题本地直接回绝，不消耗模型调用
     if ai_settings()["SCOPE_GUARD"] == "strict":
         scope_specs = build_tools(build_request(user), surface)
-        in_scope, reason = is_in_scope(text, scope_specs)
+        has_history = conversation.messages.filter(role="user").count() > 1
+        in_scope, reason = is_in_scope(text, scope_specs, has_history=has_history)
         if not in_scope:
             reply = off_topic_reply(scope_specs)
             Message.objects.create(

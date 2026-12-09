@@ -17,7 +17,7 @@ GREETINGS = {
 CAPABILITY_HINTS = ("你能做什么", "有什么功能", "会什么", "能干嘛", "帮助")
 
 
-def is_in_scope(text: str, specs) -> tuple[bool, str]:
+def is_in_scope(text: str, specs, has_history: bool = False) -> tuple[bool, str]:
     """返回 (是否在范围内, 原因)。原因用于日志与排查。"""
     question = (text or "").strip()
     if not question:
@@ -34,6 +34,10 @@ def is_in_scope(text: str, specs) -> tuple[bool, str]:
     for spec in specs:
         if score(spec, tokens, lowered) > 0:
             return True, f"tool:{spec.name}"
+
+    # 有对话历史时，短追问（"那台打印机呢"）大概率在说上文，不能误判成越界
+    if has_history and len(question) <= 15:
+        return True, "follow_up"
 
     return False, "no_match"
 
