@@ -1063,7 +1063,13 @@ class AssistantPermissionTests(TestCase):
         from django.test import Client
 
         User = get_user_model()
+        from django.contrib.auth.models import Permission
+
         user = User.objects.create_user("noperm", "n@example.com", "pwd-123456")
+        # 新用户默认会拿到该权限，这里显式收回模拟“被禁止”的账号
+        user.user_permissions.remove(
+            Permission.objects.get(codename="use_assistant", content_type__app_label="ai_assistant")
+        )
         token = str(RefreshToken.for_user(user).access_token)
         response = Client().post(
             "/api/ai/chat/",
