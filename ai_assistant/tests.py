@@ -1110,3 +1110,43 @@ class AiToolDecoratorTests(TestCase):
             admin.site.unregister(User)
             admin.site.register(User, original.__class__)
             clear_catalog()
+
+
+class AssistantSwitchTests(TestCase):
+    """总开关关掉后，所有 AI 接口都应拒绝。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.user = get_user_model().objects.create_user("u2", "", "pwd-123456")
+
+    def test_disabled_blocks_chat(self):
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        from ai_assistant.models import AssistantState
+
+        state = AssistantState.get_solo()
+        state.enabled = False
+        state.note = "维护中"
+        state.save()
+
+        from django.test import Client
+
+        token = str(RefreshToken.for_user(self.user).access_token)
+        response = Client().post(
+            "/api/ai/chat/",
+            data={"message": "hi"},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+            HTTP_X_AI_SURFACE="app",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("停用", response.json().get("detail", ""))
+
+    def test_enabled_allows_chat(self):
+        from ai_assistant.models import AssistantState
+
+        state = AssistantState.get_solo()
+        state.enabled = True
+        state.save()
+        self.assertTrue(AssistantState.is_enabled())

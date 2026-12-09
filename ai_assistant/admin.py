@@ -7,7 +7,16 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import TabularInline as UnfoldTabularInline
 
-from .models import Conversation, DataPolicy, FieldPolicy, LLMConfig, Message, PendingAction, ToolAudit
+from .models import (
+    AssistantState,
+    Conversation,
+    DataPolicy,
+    FieldPolicy,
+    LLMConfig,
+    Message,
+    PendingAction,
+    ToolAudit,
+)
 
 PENDING_COLORS = {
     "pending": "#b45309",
@@ -428,3 +437,33 @@ class DataPolicyAdmin(UnfoldModelAdmin):
     @admin.action(description="改为：禁止上传")
     def set_deny(self, request, queryset):
         self._apply_mode(request, queryset, "deny")
+
+
+@admin.register(AssistantState)
+class AssistantStateAdmin(UnfoldModelAdmin):
+    list_display = ("__str__", "enabled", "note", "updated_at")
+    fieldsets = (
+        (
+            "总开关",
+            {
+                "fields": ("enabled", "note"),
+                "description": "关掉之后所有 AI 接口都会拒绝请求（包括后台面板和业务端），并提示停用原因。",
+            },
+        ),
+    )
+
+    def has_add_permission(self, request):
+        return not AssistantState.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        # 单例：直接跳到那条记录
+        state = AssistantState.get_solo()
+        from django.http import HttpResponseRedirect
+        from django.urls import reverse
+
+        return HttpResponseRedirect(
+            reverse("admin:ai_assistant_assistantstate_change", args=[state.pk])
+        )

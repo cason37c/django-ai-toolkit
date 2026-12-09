@@ -96,6 +96,15 @@ class AIViewMixin:
             raise PermissionDenied(f"未知的 surface：{surface}")
         if surface == "admin" and not (request.user and request.user.is_staff):
             raise PermissionDenied("只有后台用户可以使用 admin 面的 AI 助手")
+        # 总开关：管理员可以一键停用整个助手
+        from ..models import AssistantState
+
+        state = AssistantState.get_solo()
+        if not state.enabled:
+            raise PermissionDenied(
+                f"AI 助手已被管理员停用{('：' + state.note) if state.note else ''}"
+            )
+
         # 是否允许使用 AI 助手：由超级管理员在用户/组里勾选
         if not request.user.has_perm("ai_assistant.use_assistant"):
             raise PermissionDenied("你的账号没有使用 AI 助手的权限")
@@ -113,6 +122,11 @@ class BootstrapView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request):
+        from ..models import AssistantState
+
+        state = AssistantState.get_solo()
+        if not state.enabled:
+            raise PermissionDenied("AI 助手已被管理员停用")
         if not request.user.has_perm("ai_assistant.use_assistant"):
             raise PermissionDenied("你的账号没有使用 AI 助手的权限")
         refresh = RefreshToken.for_user(request.user)

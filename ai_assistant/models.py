@@ -290,3 +290,30 @@ class FieldPolicy(models.Model):
 
     def __str__(self) -> str:
         return f"{self.target}.{self.field} → {self.get_mode_display()}"
+
+
+class AssistantState(models.Model):
+    """AI 助手总开关（单例）。停用后所有 AI 接口直接拒绝。"""
+
+    enabled = models.BooleanField("启用 AI 助手", default=True)
+    note = models.CharField("停用说明", max_length=200, blank=True, default="")
+    updated_at = models.DateTimeField("更新时间", auto_now=True)
+
+    class Meta:
+        verbose_name = "AI 助手开关"
+        verbose_name_plural = "AI 助手开关"
+
+    def __str__(self) -> str:
+        return "已启用" if self.enabled else "已停用"
+
+    @classmethod
+    def get_solo(cls) -> "AssistantState":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @classmethod
+    def is_enabled(cls) -> bool:
+        try:
+            return cls.get_solo().enabled
+        except Exception:
+            return True
