@@ -278,7 +278,7 @@ class CustomToolTests(TestCase):
         from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
         class DecoratedUserAdmin(BaseUserAdmin):
-            @ai_tool(kind=ToolKind.QUERY, title="用户总数", description="统计用户数量")
+            @admin_tool(kind=ToolKind.QUERY, title="用户总数", description="统计用户数量")
             def count_users(self, request):
                 return {"total": User.objects.count()}
 
@@ -1083,20 +1083,20 @@ class AssistantPermissionTests(TestCase):
 
 
 class AiToolDecoratorTests(TestCase):
-    """@ai_tool 声明的方法应当自动变成工具，不需要额外注册。"""
+    """@admin_tool 声明的方法应当自动变成工具，不需要额外注册。"""
 
     def test_decorated_method_becomes_tool(self):
         from django.contrib import admin
         from django.contrib.auth import get_user_model
 
         from ai_assistant.contrib.admin.introspection import build_admin_tools, clear_catalog
-        from ai_assistant.core.decorators import ToolKind, ai_tool
+        from ai_assistant.core.decorators import ToolKind, admin_tool
 
         User = get_user_model()
         original = admin.site._registry[User]
 
         class DemoUserAdmin(admin.ModelAdmin):
-            @ai_tool(kind=ToolKind.QUERY, title="账号统计", description="统计账号数量")
+            @admin_tool(kind=ToolKind.QUERY, title="账号统计", description="统计账号数量")
             def account_stats(self, request):
                 return {"ok": True, "data": {"count": 1}}
 

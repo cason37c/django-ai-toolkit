@@ -115,7 +115,7 @@ def _declared_tools(model, model_admin, request) -> list[ToolSpec]:
     label = f"{meta.app_label}_{meta.model_name}"
     module = _module_name(model)
     specs: list[ToolSpec] = []
-    # --- @ai_tool 声明的方法 ------------------------------------------
+    # --- @admin_tool 声明的方法 ------------------------------------------
     for attr_name in dir(type(model_admin)):
         attr = getattr(type(model_admin), attr_name, None)
         meta_info = getattr(attr, "__ai_tool__", None)
@@ -428,7 +428,7 @@ def build_admin_tools() -> list[ToolSpec]:
             # 自动 CRUD 受排除规则约束
             if _model_allowed(model):
                 specs.extend(_build_for_model(model, model_admin, request))
-            # 显式 @ai_tool 声明不受排除规则影响，永远收录
+            # 显式 @admin_tool 声明不受排除规则影响，永远收录
             specs.extend(_declared_tools(model, model_admin, request))
         except Exception:
             logger.exception("构建 %s 的 AI 工具失败，已跳过", model._meta.label)

@@ -313,7 +313,7 @@ class AdminActionHandler(BaseHandler):
 
 # ---------------------------------------------------------------------------
 class CustomMethodHandler(BaseHandler):
-    """@ai_tool 装饰过的 ModelAdmin 方法。"""
+    """@admin_tool 装饰过的 ModelAdmin 方法。"""
 
     def __init__(self, model_admin, method_name: str, meta, description: str):
         super().__init__(model_admin)

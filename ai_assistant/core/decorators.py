@@ -1,12 +1,18 @@
-"""把 ModelAdmin 上的方法声明成 AI 工具。
+"""声明后台能力：``@admin_tool`` 标在 ModelAdmin 的方法上。
 
-    class UserAdmin(admin.ModelAdmin):
-        @ai_tool(kind=ToolKind.QUERY, title="用户统计", description="...")
-        def user_stats(self, request):
+    class AssistantStateAdmin(admin.ModelAdmin):
+        @admin_tool(kind=ToolKind.QUERY, title="查看开关", description="...")
+        def switch_status(self, request):
             ...
 
-装饰器只负责打标记，真正的注册发生在 introspect 阶段：扫描 ModelAdmin 类成员，
-凡带 ``__ai_tool__`` 的方法都会被登记成一个可调用工具。
+三条链路要说清：
+
+* 自动 CRUD —— 注册 ModelAdmin 就自动有 list/get/create/update/delete，不用写代码；
+* 后台自定义 —— 用 ``@admin_tool`` 标在 ModelAdmin 方法上，只进 admin 面；
+* 业务能力 —— 用 ``register_tool(...)`` 注册普通函数，进 app 面（也可显式加 admin）。
+
+``@ai_tool`` 是最初的名字，现在只作为 ``admin_tool`` 的等价别名保留，
+新代码一律用 ``@admin_tool``。
 """
 from __future__ import annotations
 
