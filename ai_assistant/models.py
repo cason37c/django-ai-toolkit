@@ -297,6 +297,17 @@ class AssistantState(models.Model):
 
     enabled = models.BooleanField("启用 AI 助手", default=True)
     note = models.CharField("停用说明", max_length=200, blank=True, default="")
+    tool_discovery_enabled = models.BooleanField(
+        "启用工具发现",
+        default=False,
+        help_text="开启后模型先看到 list/find/describe 三个元工具，需要时再加载具体工具定义。"
+        "工具很多（上百个）时才建议开启；开启后请同时把最大步数调大。",
+    )
+    max_steps = models.PositiveSmallIntegerField(
+        "单轮最大步数",
+        default=6,
+        help_text="一次提问里最多允许多少轮模型/工具往返。开启工具发现后建议 10 以上。",
+    )
     updated_at = models.DateTimeField("更新时间", auto_now=True)
 
     class Meta:

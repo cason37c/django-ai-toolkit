@@ -473,7 +473,7 @@ class AssistantStateAdmin(UnfoldModelAdmin):
         (
             "总开关",
             {
-                "fields": ("enabled", "note"),
+                "fields": ("enabled", "note", "tool_discovery_enabled", "max_steps"),
                 "description": "关掉之后所有 AI 接口都会拒绝请求（包括后台面板和业务端），并提示停用原因。",
             },
         ),

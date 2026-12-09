@@ -74,15 +74,22 @@ def _db_overrides() -> dict:
         return cached[1]
 
     try:
-        from .models import LLMConfig
+        from .models import AssistantState, LLMConfig
 
+        state = AssistantState.objects.filter(pk=1).first()
         active = LLMConfig.objects.filter(is_active=True).first()
     except Exception:
         return {}
-    if active is None:
-        _CACHE["overrides"] = (now + _TTL, {})
-        return {}
-    value = active.as_settings()
+    value: dict = {}
+    if active is not None:
+        value.update(active.as_settings())
+    if state is not None:
+        # 运行参数也以后台为准
+        value["MAX_STEPS"] = state.max_steps
+        value["TOOL_DISCOVERY"] = {
+            "ENABLED": state.tool_discovery_enabled,
+            "CORE": (DEFAULTS["TOOL_DISCOVERY"] or {}).get("CORE", []),
+        }
     _CACHE["overrides"] = (now + _TTL, value)
     return value
 

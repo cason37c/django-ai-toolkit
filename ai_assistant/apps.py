@@ -23,10 +23,11 @@ class AIAssistantConfig(AppConfig):
         from django.db.models.signals import post_delete, post_save
 
         from .conf import invalidate_cache
-        from .models import LLMConfig
+        from .models import AssistantState, LLMConfig
 
         post_save.connect(lambda **kw: invalidate_cache(), sender=LLMConfig, dispatch_uid="llm_cfg_save")
         post_delete.connect(lambda **kw: invalidate_cache(), sender=LLMConfig, dispatch_uid="llm_cfg_del")
+        post_save.connect(lambda **kw: invalidate_cache(), sender=AssistantState, dispatch_uid="assistant_state_save")
 
         # 新建用户默认给「可以使用 AI 助手」权限
         from django.conf import settings as dj_settings
