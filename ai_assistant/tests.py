@@ -1317,24 +1317,15 @@ class ToolDiscoveryTests(TestCase):
         self.user = User.objects.create_superuser("u5", "", "pwd-123456")
 
         # 元工具只在开启工具发现时才对模型可见
-        # 后台数据库值优先于 settings，所以直接改 AssistantState
-        from ai_assistant.models import AssistantState
+        # 用辅助器显式声明前提，退出时自动还原
+        from ai_assistant.testing import assistant_state
 
-        state = AssistantState.get_solo()
-        state.tool_discovery_enabled = True
-        state.save()
-        self.addCleanup(self._reset_state)
+        self._state = assistant_state(discovery=True)
+        self._state.__enter__()
+        self.addCleanup(self._state.__exit__, None, None, None)
 
         self.specs = build_tools(build_request(self.user), "app")
         self.by_name = {spec.name: spec for spec in self.specs}
-
-    def _reset_state(self):
-        from ai_assistant.models import AssistantState
-
-        state = AssistantState.get_solo()
-        state.tool_discovery_enabled = False
-        state.max_steps = 6
-        state.save()
 
     def _call(self, name, args):
         from ai_assistant.core.discovery import set_pool
@@ -1395,4 +1386,38 @@ class AssistantStateGuardTests(TestCase):
         self.assertFalse(names & {"list_tools", "find_tools", "describe_tool"})
 
         caps = {spec.name for spec in capabilities(build_request(user), "platform", "app")}
+        self.assertFalse(caps & {"list_tools", "find_tools", "describe_tool"})
+
+
+class TestingHelperTests(TestCase):
+    """辅助器自身要可靠：用完必须还原状态。"""
+
+    def test_assistant_state_restores(self):
+        from ai_assistant.models import AssistantState
+        from ai_assistant.testing import assistant_state
+
+        state = AssistantState.get_solo()
+        state.enabled = True
+        state.tool_discovery_enabled = False
+        state.max_steps = 6
+        state.save()
+
+        with assistant_state(discovery=True):
+            self.assertTrue(AssistantState.get_solo().tool_discovery_enabled)
+
+        state.refresh_from_db()
+        self.assertFalse(state.tool_discovery_enabled)
+        self.assertEqual(state.max_steps, 6)
+
+    def test_tool_names_helpers(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.testing import capability_names, tool_names
+
+        user = get_user_model().objects.create_superuser("u7", "", "pwd-123456")
+        names = tool_names(user, "app")
+        self.assertIn("asset_ip_list", names)
+
+        caps = capability_names(user, "app")
+        self.assertTrue(caps)
         self.assertFalse(caps & {"list_tools", "find_tools", "describe_tool"})

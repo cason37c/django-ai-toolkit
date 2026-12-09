@@ -304,3 +304,28 @@ frontend/spa/         业务 SPA（登录、IP/子网、批量导入）
 不会、只是调优 → 放后台。
 
 优先级：后台数据库值 > `settings.AI_ASSISTANT` > 代码默认值。
+
+---
+
+## 附：测试约定
+
+工具可见性受三层过滤影响（面 / 权限 / 工具发现），测试**不要依赖默认状态**，
+用 `ai_assistant/testing.py` 提供的辅助器显式声明前提：
+
+```python
+from ai_assistant.testing import assistant_state, tool_names, tool_specs
+
+with assistant_state(discovery=True):
+    self.assertIn("list_tools", tool_names(user, "app"))
+# 退出时自动还原，不污染其它用例
+```
+
+| 辅助器 | 用途 |
+|---|---|
+| `assistant_state(enabled, discovery, max_steps)` | 临时改后台状态，退出恢复 |
+| `tool_names(user, surface)` | 当前能看到的工具名集合 |
+| `tool_specs(user, surface)` | 名字 → ToolSpec，便于执行 |
+| `capability_names(user, surface)` | 用户看到的能力清单（已排除元工具） |
+
+原因：后台数据库值优先于 `settings`，`override_settings` 对运行参数无效，
+必须改 `AssistantState`。
