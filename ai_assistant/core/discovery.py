@@ -20,6 +20,9 @@ from .toolbox import register_tool
 
 MODULE = "助手"
 
+# 给模型用的内部工具，不该出现在「你能做什么」的能力清单里
+META_TOOL_NAMES = frozenset({"list_tools", "find_tools", "describe_tool"})
+
 _POOL: ContextVar[tuple] = ContextVar("ai_tool_pool", default=())
 _ACTIVATED: ContextVar[set] = ContextVar("ai_tool_activated", default=None)
 

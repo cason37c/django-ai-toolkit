@@ -317,6 +317,12 @@ class AssistantState(models.Model):
     def __str__(self) -> str:
         return "已启用" if self.enabled else "已停用"
 
+    def save(self, *args, **kwargs):
+        # 开启工具发现后每步要多两次元工具调用，步数太少必然中断
+        if self.tool_discovery_enabled and self.max_steps < 8:
+            self.max_steps = 10
+        super().save(*args, **kwargs)
+
     @classmethod
     def get_solo(cls) -> "AssistantState":
         obj, _ = cls.objects.get_or_create(pk=1)

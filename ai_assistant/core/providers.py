@@ -56,12 +56,21 @@ def is_visible(spec: ToolSpec, request) -> bool:
         return False
 
 
+def _meta_names() -> frozenset:
+    from .discovery import META_TOOL_NAMES
+
+    return META_TOOL_NAMES
+
+
 def build_tools(request, surface: str | None = None) -> list[ToolSpec]:
-    # 面由“用户能不能登录后台”决定：admin 面只服务 staff，
-    # 否则业务用户会在这里拿到后台工具（HTTP 层虽有拦截，目录也不该给）
+    """当前用户、当前 surface 下可用的工具。
+
+    面由「用户能不能登录后台」决定：admin 面只服务 staff，
+    否则业务用户会在这里拿到后台工具（HTTP 层虽有拦截，目录也不该给）。
+    """
     if surface == "admin" and not getattr(getattr(request, "user", None), "is_staff", False):
         return []
-    """当前用户、当前 surface 下可用的工具。"""
+
     from ..conf import ai_settings
 
     cache_attr = f"_ai_tools_cache_{surface or 'all'}"
@@ -78,6 +87,11 @@ def build_tools(request, surface: str | None = None) -> list[ToolSpec]:
 
     if surface:
         specs = [spec for spec in specs if surface in spec.surface]
+
+    # 元工具（list/find/describe）只在开启工具发现时才对模型可见
+    if not ai_settings()["TOOL_DISCOVERY"]["ENABLED"]:
+        meta = _meta_names()
+        specs = [spec for spec in specs if spec.name not in meta]
 
     # 只过滤，不回写目录——目录是跨请求共享的缓存
     specs = [spec for spec in specs if is_visible(spec, request)]
@@ -116,6 +130,5 @@ def capabilities(request, scope: str = "platform", surface: str | None = None) -
     早期把 assistant 限定成"只能执行"是错的，用户会以为助手查不了数据。
     """
     specs = build_tools(request, surface)
-    if scope not in ("platform", "assistant"):
-        return specs
-    return specs
+    meta = _meta_names()
+    return [spec for spec in specs if spec.name not in meta]

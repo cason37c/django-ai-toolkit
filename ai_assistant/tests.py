@@ -1310,8 +1310,19 @@ class ToolDiscoveryTests(TestCase):
         from ai_assistant.core.executor import build_request
         from ai_assistant.core.providers import build_tools
 
+        from django.conf import settings
+        from django.test import override_settings
+
         User = get_user_model()
         self.user = User.objects.create_superuser("u5", "", "pwd-123456")
+
+        # 元工具只在开启工具发现时才对模型可见
+        cfg = dict(settings.AI_ASSISTANT)
+        cfg["TOOL_DISCOVERY"] = {"ENABLED": True, "CORE": []}
+        self._override = override_settings(AI_ASSISTANT=cfg)
+        self._override.enable()
+        self.addCleanup(self._override.disable)
+
         self.specs = build_tools(build_request(self.user), "app")
         self.by_name = {spec.name: spec for spec in self.specs}
 
@@ -1348,3 +1359,30 @@ class ToolDiscoveryTests(TestCase):
         result = self._call("describe_tool", {"name": "no_such_tool"})
         self.assertFalse(result.ok)
         self.assertIn("没有工具", result.payload["error"]["message"])
+
+
+class AssistantStateGuardTests(TestCase):
+    """运行参数的保护逻辑。"""
+
+    def test_discovery_forces_enough_steps(self):
+        from ai_assistant.models import AssistantState
+
+        state = AssistantState.get_solo()
+        state.tool_discovery_enabled = True
+        state.max_steps = 6
+        state.save()
+        state.refresh_from_db()
+        self.assertGreaterEqual(state.max_steps, 8)
+
+    def test_meta_tools_hidden_when_discovery_off(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.executor import build_request
+        from ai_assistant.core.providers import build_tools, capabilities
+
+        user = get_user_model().objects.create_superuser("u6", "", "pwd-123456")
+        names = {spec.name for spec in build_tools(build_request(user), "app")}
+        self.assertFalse(names & {"list_tools", "find_tools", "describe_tool"})
+
+        caps = {spec.name for spec in capabilities(build_request(user), "platform", "app")}
+        self.assertFalse(caps & {"list_tools", "find_tools", "describe_tool"})

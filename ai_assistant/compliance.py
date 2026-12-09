@@ -8,12 +8,11 @@
 
 三种模式：
     allow —— 原样上传
-    mask  —— 只对指定字段脱敏后上传
+    mask  —— 标记「按字段脱敏」，实际脱敏由 FieldPolicy 逐字段决定
     deny  —— 完全不上传，只给模型一个统计摘要
 """
 from __future__ import annotations
 
-import copy
 from typing import Any
 
 from .core.log import get_logger, log_event
@@ -40,17 +39,6 @@ def _resolve_policy(spec) -> Any | None:
         if policy is not None:
             return policy
     return None
-
-
-def _mask(value: Any, fields: set[str]) -> Any:
-    if isinstance(value, dict):
-        return {
-            key: (REDACTED if key in fields else _mask(item, fields))
-            for key, item in value.items()
-        }
-    if isinstance(value, list):
-        return [_mask(item, fields) for item in value]
-    return value
 
 
 def _count_rows(payload: Any) -> int | None:
@@ -136,17 +124,5 @@ def apply_policy(spec, payload: dict) -> tuple[dict, str]:
     if policy.mode == "mask":
         # 脱敏只来自字段级规则（上面已应用）；这里不再有"全局脱敏字段"概念
         return payload, "mask"
-
-    if False:
-        masked = copy.deepcopy(payload)
-        log_event(
-            log,
-            "compliance.masked",
-            level=20,
-            target=policy.target,
-            tool=spec.name,
-            fields=sorted(fields),
-        )
-        return masked, "mask"
 
     return payload, policy.mode
