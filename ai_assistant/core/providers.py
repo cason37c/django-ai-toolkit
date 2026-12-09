@@ -57,6 +57,10 @@ def is_visible(spec: ToolSpec, request) -> bool:
 
 
 def build_tools(request, surface: str | None = None) -> list[ToolSpec]:
+    # 面由“用户能不能登录后台”决定：admin 面只服务 staff，
+    # 否则业务用户会在这里拿到后台工具（HTTP 层虽有拦截，目录也不该给）
+    if surface == "admin" and not getattr(getattr(request, "user", None), "is_staff", False):
+        return []
     """当前用户、当前 surface 下可用的工具。"""
     from ..conf import ai_settings
 
