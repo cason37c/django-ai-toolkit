@@ -283,8 +283,15 @@ class DataPolicyForm(forms.ModelForm):
                 options.append((field["name"], text))
             if options:
                 field_groups.append((label_of(item), options))
+        # 给每个 option 打上 data-target，前端按标识符匹配，避免中文名重名
+        choices = []
+        for group_label, options in groups:
+            choices.append((group_label, options))
+        self.fields["target"].widget.attrs["data-target"] = __import__("json").dumps(
+            {label: value for _, opts in groups for value, label in opts}, ensure_ascii=False
+        )
         self.fields["target"].widget.attrs["data-fields"] = __import__("json").dumps(
-            {item["name"]: [{"name": f["name"], "label": f["label"]} for f in item["fields"]] for item in model_items},
+            {item["target"]: [{"name": f["name"], "label": f["label"]} for f in item["fields"]] for item in model_items},
             ensure_ascii=False,
         )
         current = {}

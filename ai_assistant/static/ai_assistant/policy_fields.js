@@ -42,7 +42,8 @@
     function render() {
       holder.textContent = "";
       var opt = target.options[target.selectedIndex];
-      var key = opt ? opt.textContent.trim() : "";
+      // 用 option 的 value（标识符）匹配，中文名重名也不会串
+      var key = opt ? opt.value : "";
       var fields = map[key] || [];
       if (!fields.length) {
         var empty = document.createElement("p");

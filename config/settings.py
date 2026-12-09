@@ -257,6 +257,16 @@ UNFOLD = {
                         "icon": "receipt_long",
                         "link": reverse_lazy("admin:ai_assistant_toolaudit_changelist"),
                     },
+                    {
+                        "title": "模型配置",
+                        "icon": "tune",
+                        "link": reverse_lazy("admin:ai_assistant_llmconfig_changelist"),
+                    },
+                    {
+                        "title": "数据合规策略",
+                        "icon": "shield",
+                        "link": reverse_lazy("admin:ai_assistant_datapolicy_changelist"),
+                    },
                 ],
             },
         ],
