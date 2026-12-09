@@ -15,6 +15,7 @@ from django.utils import timezone
 from ..conf import ai_settings
 from .executor import build_request, execute
 from .retrieval import select_tools
+from .scope import is_in_scope, off_topic_reply
 from .providers import build_tools, capabilities
 from .llm import LLMError, LLMNotConfigured, stream_chat
 from .log import current_trace, get_logger, log_event
@@ -86,6 +87,8 @@ def build_system_prompt(user, specs, page_context: dict | None, surface: str = "
 7. 一句话能说清就别说三句。用户要的是结论，不是把数据从卡片里再抄一遍。
 8. 向用户解释时用业务语言，不要提"工具名""function call""JSON"这类实现细节。
 9. 用户问"你能做什么/有什么功能"时，按能力范围分类概括回答。
+11. 只处理本系统相关的问题。被问到无关内容（闲聊、数学题、写文章、通用知识）时，
+    用一句话说明这不在职责范围并给出一个你能做的事，**不要展开回答**。
 10. 回答用轻量 Markdown，界面会渲染：要点用「- 」开头的无序列表，关键词用 **粗体**，
     字段名/命令/地址用 `行内代码`。**不要**用标题（#）、不要表格、不要代码块、
     不要用 Markdown 复述卡片数据。
@@ -213,6 +216,27 @@ def start_turn(
             "trace_id": current_trace(),
         },
     )
+
+    # strict 模式：明显越界的问题本地直接回绝，不消耗模型调用
+    if ai_settings()["SCOPE_GUARD"] == "strict":
+        scope_specs = build_tools(build_request(user), surface)
+        in_scope, reason = is_in_scope(text, scope_specs)
+        if not in_scope:
+            reply = off_topic_reply(scope_specs)
+            Message.objects.create(
+                conversation=conversation, role="assistant", content=reply
+            )
+            log_event(
+                log,
+                "turn.off_topic",
+                conversation_id=conversation.id,
+                surface=surface,
+                reason=reason,
+            )
+            for chunk in _chunks(reply):
+                yield ev("token", {"text": chunk})
+            yield ev("done", {"conversation_id": conversation.id})
+            return
 
     scope = detect_capability_intent(text)
     if scope:

@@ -23,6 +23,8 @@ DEFAULTS = {
     "LLM_TEMPERATURE": 0.2,
     "LLM_THINKING": "",
     "LLM_PARALLEL_TOOL_CALLS": False,
+    # 话题边界：off=不限制 / prompt=提示词约束 / strict=本地拦截不调模型
+    "SCOPE_GUARD": "prompt",
     "MAX_STEPS": 6,
     "MAX_TOOL_RESULT_BYTES": 20000,
     "HISTORY_MESSAGES": 40,

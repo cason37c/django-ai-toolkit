@@ -1222,3 +1222,46 @@ class ToolRetrievalTests(TestCase):
 
         small = self.specs[:5]
         self.assertEqual(select_tools(small, "随便问问", top_k=8), small)
+
+
+class ScopeGuardTests(TestCase):
+    """话题边界：无关问题不该消耗模型调用。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.executor import build_request
+        from ai_assistant.core.providers import build_tools
+
+        User = get_user_model()
+        self.user = User.objects.create_user("u3", "", "pwd-123456")
+        self.specs = build_tools(build_request(self.user), "app")
+
+    def test_scope_detection(self):
+        from ai_assistant.core.scope import is_in_scope
+
+        self.assertFalse(is_in_scope("1+1=2 是不是正确的", self.specs)[0])
+        self.assertFalse(is_in_scope("今天天气怎么样", self.specs)[0])
+        self.assertTrue(is_in_scope("你好", self.specs)[0])
+        self.assertTrue(is_in_scope("你能做什么", self.specs)[0])
+        self.assertTrue(is_in_scope("南方中心有哪些子网", self.specs)[0])
+
+    def test_strict_mode_replies_without_model(self):
+        from django.conf import settings
+        from django.test import override_settings
+
+        from ai_assistant.core.agent import start_turn
+        from ai_assistant.models import Conversation
+
+        cfg = dict(settings.AI_ASSISTANT)
+        cfg["SCOPE_GUARD"] = "strict"
+        conversation = Conversation.objects.create(user=self.user, title="scope")
+
+        with override_settings(AI_ASSISTANT=cfg):
+            events = list(
+                start_turn(conversation, self.user, "1+1=2 是不是正确的", surface="app")
+            )
+
+        text = "".join(e["data"].get("text", "") for e in events if e["event"] == "token")
+        self.assertIn("不在我的职责范围内", text)
+        self.assertFalse(any(e["event"] == "tool_start" for e in events))
