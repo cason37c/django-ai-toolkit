@@ -20,6 +20,9 @@ class Conversation(models.Model):
         verbose_name = "AI 会话"
         verbose_name_plural = "AI 会话"
         ordering = ["-updated_at"]
+        permissions = [
+            ("use_assistant", "可以使用 AI 助手"),
+        ]
 
     def __str__(self) -> str:
         return self.title or f"会话 #{self.pk}"

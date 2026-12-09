@@ -432,6 +432,11 @@ class SurfaceTests(TestCase):
         self.client = Client()
         self.admin = User.objects.create_superuser("root", "root@example.com", "pwd-123456")
         self.customer = User.objects.create_user("customer", "c@example.com", "pwd-123456")
+        from django.contrib.auth.models import Permission
+
+        self.customer.user_permissions.add(
+            Permission.objects.get(codename="use_assistant", content_type__app_label="ai_assistant")
+        )
         self.customer_token = str(RefreshToken.for_user(self.customer).access_token)
 
         register_tool(
@@ -1046,3 +1051,26 @@ class DanglingToolCallTests(TestCase):
         self.assertEqual(len(tool_messages), 1)
         self.assertEqual(tool_messages[0]["tool_call_id"], "call_1")
         self.assertIn("skipped", tool_messages[0]["content"])
+
+
+class AssistantPermissionTests(TestCase):
+    """没有 use_assistant 权限的用户不能使用助手。"""
+
+    def test_without_permission_is_rejected(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        from django.test import Client
+
+        User = get_user_model()
+        user = User.objects.create_user("noperm", "n@example.com", "pwd-123456")
+        token = str(RefreshToken.for_user(user).access_token)
+        response = Client().post(
+            "/api/ai/chat/",
+            data={"message": "hi"},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+            HTTP_X_AI_SURFACE="app",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("权限", response.json().get("detail", ""))

@@ -43,6 +43,10 @@ class Command(BaseCommand):
             perms = Permission.objects.filter(
                 content_type__app_label="assets", codename__in=codenames
             )
+            ai_perm = Permission.objects.filter(
+                content_type__app_label="ai_assistant", codename="use_assistant"
+            )
+            perms = list(perms) + list(ai_perm)
             group.permissions.set(perms)
             state = "已创建" if created else "已更新"
             self.stdout.write(
