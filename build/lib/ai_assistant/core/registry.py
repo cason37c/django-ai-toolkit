@@ -1,0 +1,113 @@
+"""工具规格：一个 ToolSpec 就是模型能调用的一件"事"。"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from .decorators import RiskLevel, ToolKind
+
+
+@dataclass
+class ToolSpec:
+    name: str                      # 唯一名，模型看到的名字
+    title: str                     # 中文标题，用于 UI 与能力目录
+    description: str               # 给模型看的说明
+    kind: ToolKind
+    module: str                    # 归属模块（app.verbose_name）
+    parameters: dict[str, Any]     # JSON Schema
+    handler: Any                   # 可调用对象，签名见 handlers.py
+    permission: str = ""           # 人类可读的权限要求，仅用于展示
+    risk: RiskLevel = RiskLevel.LOW
+    confirm: bool = False          # 执行前是否需要用户确认
+    source: str = "admin"          # admin | custom
+    view: str = ""                 # 前端渲染类型，见 ui.py
+    model: Any = None              # 关联模型，用于生成展示数据
+    surface: frozenset[str] = frozenset({"admin"})  # 可见范围：admin / app
+    check: Any = None              # 权限判定 callable(request) -> bool
+    verb: str = ""                 # view / add / change / delete，用于按请求判权
+    data_target: str = ""          # 数据对象标识（如 assets.ipaddress），供合规策略匹配
+    model_admin: Any = None        # 关联的 ModelAdmin，仅 admin 工具
+
+    # ------------------------------------------------------------------
+    def to_openai(self) -> dict[str, Any]:
+        return {
+            "type": "function",
+            "function": {
+                "name": self.name,
+                "description": self.description,
+                "parameters": self.parameters,
+            },
+        }
+
+    def catalog_entry(self) -> dict[str, Any]:
+        """给"能力目录"用的人类可读条目。"""
+        return {
+            "name": self.name,
+            "title": self.title,
+            "description": self.description,
+            "kind": self.kind.value,
+            "kind_label": self.kind.label,
+            "module": self.module,
+            "risk": self.risk.value,
+            "requires_confirmation": self.confirm,
+            "permission": self.permission,
+            "source": self.source,
+        }
+
+    def __hash__(self) -> int:
+        return hash(self.name)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, ToolSpec) and other.name == self.name
+
+
+def should_confirm(kind: ToolKind, risk: RiskLevel, explicit: bool | None) -> bool:
+    """按全局策略决定这个工具执行前要不要用户确认。"""
+    if kind is ToolKind.QUERY:
+        return False
+    if explicit is not None:
+        return explicit
+    from ..conf import ai_settings
+
+    policy = ai_settings()["CONFIRM_POLICY"]
+    if policy == "never":
+        return False
+    if policy == "always":
+        return True
+    return risk is RiskLevel.HIGH
+
+
+def group_by_module(specs: list[ToolSpec]) -> list[dict[str, Any]]:
+    """按模块分组，用于前端能力卡片。"""
+    grouped: dict[str, list[dict]] = {}
+    for spec in specs:
+        grouped.setdefault(spec.module, []).append(spec.catalog_entry())
+    return [
+        {"module": module, "tools": tools}
+        for module, tools in sorted(grouped.items(), key=lambda kv: kv[0])
+    ]
+
+
+def render_catalog_text(specs: list[ToolSpec], scope: str, surface: str = "admin") -> str:
+    """把能力目录渲染成纯文本，供"你能做什么"这类问题直接回答。"""
+    if not specs:
+        return "当前没有任何可用的功能。"
+
+    if scope == "assistant":
+        head = f"我可以帮你查询和执行下面这些操作（共 {len(specs)} 项）："
+    elif surface == "app":
+        head = f"当前系统提供了下面这些功能（共 {len(specs)} 项）："
+    else:
+        head = f"当前后台提供了下面这些功能（共 {len(specs)} 项）："
+
+    lines = [head, ""]
+    for group in group_by_module(specs):
+        lines.append(f"【{group['module']}】")
+        for tool in group["tools"]:
+            mark = "查询" if tool["kind"] == "query" else "执行"
+            suffix = "（需要你确认）" if tool["requires_confirmation"] else ""
+            lines.append(f"  · {tool['title']} [{mark}]{suffix} — {tool['description']}")
+        lines.append("")
+    if scope == "assistant":
+        lines.append("标了「执行」的操作我会先把参数列给你确认，你点确认之后才会真正写库。")
+    return "\n".join(lines).strip()

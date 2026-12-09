@@ -11,15 +11,17 @@ requires-python = ">=3.10"
 dependencies = [
     "Django>=4.2",
     "httpx>=0.27",
+    # 核心接口（core/urls、core/views）在导入期就依赖 DRF
+    "djangorestframework>=3.15",
 ]
 
 [project.optional-dependencies]
-# 业务端 SPA 用 JWT 时需要
-api = ["djangorestframework>=3.15", "djangorestframework-simplejwt>=5.5"]
+# 业务端用 JWT 登录时需要（只做后台面板可以不装）
+api = ["djangorestframework-simplejwt>=5.5"]
 # 后台主题（可选）
 theme = ["django-unfold>=0.81"]
 # 本地开发
-dev = ["djangorestframework>=3.15", "djangorestframework-simplejwt>=5.5"]
+dev = ["djangorestframework-simplejwt>=5.5"]
 
 [tool.setuptools.packages.find]
 include = ["ai_assistant*"]
@@ -27,6 +29,7 @@ include = ["ai_assistant*"]
 [tool.setuptools.package-data]
 ai_assistant = [
     "static/**/*",
+    "templates/**/*",
     "migrations/*.py",
     "management/**/*.py",
 ]
