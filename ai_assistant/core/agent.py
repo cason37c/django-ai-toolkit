@@ -128,6 +128,11 @@ def build_messages(conversation: Conversation, system_prompt: str) -> list[dict]
         if row.role != "tool":
             flush_pending()
         if row.role == "tool":
+            # 只有确实对应某个待回复调用的 tool 消息才发；被截断窗口切掉
+            # assistant 那条时，孤立的 tool 消息会让模型直接 400
+            if row.tool_call_id not in pending_calls:
+                continue
+            pending_calls.remove(row.tool_call_id)
             messages.append(
                 {
                     "role": "tool",
