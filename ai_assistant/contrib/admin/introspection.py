@@ -110,10 +110,50 @@ def _form_schema(model_admin, request, change: bool) -> dict:
 
 
 # ---------------------------------------------------------------------------
-def _build_for_model(model, model_admin, request) -> list[ToolSpec]:
+def _declared_tools(model, model_admin, request) -> list[ToolSpec]:
+    meta = model._meta
+    label = f"{meta.app_label}_{meta.model_name}"
+    module = _module_name(model)
+    specs: list[ToolSpec] = []
+    # --- @ai_tool 声明的方法 ------------------------------------------
+    for attr_name in dir(type(model_admin)):
+        attr = getattr(type(model_admin), attr_name, None)
+        meta_info = getattr(attr, "__ai_tool__", None)
+        if meta_info is None or not meta_info.enabled:
+            continue
+        tool_name = meta_info.name or f"{label}_{attr_name}"
+        required_perm = {
+            "query": "view",
+            "action": "change",
+        }[meta_info.kind.value]
+        if not getattr(model_admin, f"has_{required_perm}_permission")(request):
+            continue
+        specs.append(
+            ToolSpec(
+                name=tool_name,
+                title=meta_info.title,
+                description=meta_info.description,
+                kind=meta_info.kind,
+                module=module,
+                permission=_perm_label(model, required_perm), verb=required_perm, model_admin=model_admin,
+                risk=meta_info.risk,
+                confirm=_should_confirm(meta_info.kind, meta_info.risk, meta_info.confirm),
+                parameters=meta_info.parameters,
+                handler=CustomMethodHandler(model_admin, attr_name, meta_info, meta_info.description),
+                source="custom",
+            )
+        )
+
+    return specs
+
+
+def _build_for_model(model, model_admin, request, declared_only: bool = False) -> list[ToolSpec]:
     opts = _options(model_admin)
     if not opts["enabled"] or not model_admin.has_module_permission(request):
         return []
+
+    if declared_only:
+        return _declared_tools(model, model_admin, request)
 
     meta = model._meta
     label = f"{meta.app_label}_{meta.model_name}"
@@ -319,35 +359,6 @@ def _build_for_model(model, model_admin, request) -> list[ToolSpec]:
                 )
             )
 
-    # --- @ai_tool 声明的方法 ------------------------------------------
-    for attr_name in dir(type(model_admin)):
-        attr = getattr(type(model_admin), attr_name, None)
-        meta_info = getattr(attr, "__ai_tool__", None)
-        if meta_info is None or not meta_info.enabled:
-            continue
-        tool_name = meta_info.name or f"{label}_{attr_name}"
-        required_perm = {
-            "query": "view",
-            "action": "change",
-        }[meta_info.kind.value]
-        if not getattr(model_admin, f"has_{required_perm}_permission")(request):
-            continue
-        specs.append(
-            ToolSpec(
-                name=tool_name,
-                title=meta_info.title,
-                description=meta_info.description,
-                kind=meta_info.kind,
-                module=module,
-                permission=_perm_label(model, required_perm), verb=required_perm, model_admin=model_admin,
-                risk=meta_info.risk,
-                confirm=_should_confirm(meta_info.kind, meta_info.risk, meta_info.confirm),
-                parameters=meta_info.parameters,
-                handler=CustomMethodHandler(model_admin, attr_name, meta_info, meta_info.description),
-                source="custom",
-            )
-        )
-
     return specs
 
 
@@ -413,10 +424,12 @@ def build_admin_tools() -> list[ToolSpec]:
     request = _catalog_request()
     specs: list[ToolSpec] = []
     for model, model_admin in admin.site._registry.items():
-        if not _model_allowed(model):
-            continue
         try:
-            specs.extend(_build_for_model(model, model_admin, request))
+            # 自动 CRUD 受排除规则约束
+            if _model_allowed(model):
+                specs.extend(_build_for_model(model, model_admin, request))
+            # 显式 @ai_tool 声明不受排除规则影响，永远收录
+            specs.extend(_declared_tools(model, model_admin, request))
         except Exception:
             logger.exception("构建 %s 的 AI 工具失败，已跳过", model._meta.label)
 

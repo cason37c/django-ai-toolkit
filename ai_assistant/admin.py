@@ -5,6 +5,8 @@ from django.contrib import admin, messages
 from django.utils.html import format_html
 
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
+
+from .core.decorators import RiskLevel, ToolKind, ai_tool
 from unfold.admin import TabularInline as UnfoldTabularInline
 
 from .models import (
@@ -451,6 +453,47 @@ class AssistantStateAdmin(UnfoldModelAdmin):
             },
         ),
     )
+
+    @ai_tool(
+        kind=ToolKind.QUERY,
+        name="assistant_switch_status",
+        title="查看 AI 助手开关",
+        description="查看 AI 助手当前是启用还是停用。",
+    )
+    def ai_switch_status(self, request):
+        state = AssistantState.get_solo()
+        return {
+            "ok": True,
+            "data": {"enabled": "启用" if state.enabled else "停用", "note": state.note or "—"},
+            "message": f"AI 助手当前{'已启用' if state.enabled else '已停用'}",
+        }
+
+    @ai_tool(
+        kind=ToolKind.ACTION,
+        name="assistant_switch_toggle",
+        title="启用或停用 AI 助手",
+        description="一键停用整个 AI 助手（所有接口都会拒绝），或重新启用。属于写操作。",
+        risk=RiskLevel.HIGH,
+        parameters={
+            "type": "object",
+            "properties": {
+                "enabled": {"type": "boolean", "title": "是否启用"},
+                "note": {"type": "string", "title": "说明"},
+            },
+            "required": ["enabled"],
+            "additionalProperties": False,
+        },
+    )
+    def ai_switch_toggle(self, request, enabled=True, note=""):
+        state = AssistantState.get_solo()
+        state.enabled = bool(enabled)
+        state.note = note
+        state.save(update_fields=["enabled", "note", "updated_at"])
+        return {
+            "ok": True,
+            "data": {"enabled": "启用" if state.enabled else "停用"},
+            "message": f"AI 助手已{'启用' if state.enabled else '停用'}",
+        }
 
     def has_add_permission(self, request):
         return not AssistantState.objects.exists()
