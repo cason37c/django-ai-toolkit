@@ -72,9 +72,6 @@ class MessageInline(UnfoldTabularInline):
         return False
 
 
-@admin.register(Conversation)
-
-
 class ReadonlyNoteMixin(UnfoldModelAdmin):
     """只读详情页顶部加一句说明：这页是干什么的。"""
 
@@ -87,6 +84,7 @@ class ReadonlyNoteMixin(UnfoldModelAdmin):
         return super().change_view(request, object_id, form_url, extra_context)
 
 
+@admin.register(Conversation)
 class ConversationAdmin(ReadonlyNoteMixin):
     note_text = (
         "这是你和 AI 的完整对话记录。每条助手消息下面列出它调用了哪些工具，"
