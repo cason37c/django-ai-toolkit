@@ -66,6 +66,12 @@ def ai_tool(
     description: str = "",
     parameters: dict[str, Any] | None = None,
     risk: RiskLevel = RiskLevel.LOW,
+    module: str = "业务功能",
+    surface: tuple[str, ...] = ("admin",),
+    serializer: Any = None,
+    check: Any = None,
+    data_target: str = "",
+    view: str = "",
     confirm: bool | None = None,
     name: str | None = None,
     enabled: bool = True,
@@ -76,6 +82,22 @@ def ai_tool(
     """
 
     def decorator(func: Callable) -> Callable:
+        if "app" in tuple(surface):
+            _register_as_tool(
+                func,
+                name=name,
+                kind=kind,
+                title=title,
+                description=description,
+                module=module,
+                surface=surface,
+                risk=risk,
+                check=check,
+                data_target=data_target,
+                view=view,
+                serializer=serializer,
+                parameters=parameters,
+            )
         func.__ai_tool__ = AIToolMeta(
             kind=ToolKind(kind),
             title=title or getattr(func, "short_description", None) or func.__name__,
@@ -156,72 +178,71 @@ def _split_docstring(doc: str) -> tuple[str, dict]:
     return summary, params
 
 
-def business_tool(
+def business_tool(**kwargs):
+    """旧名字，等价于 ``@ai_tool(surface=("app",))``；新代码请直接用 @ai_tool。"""
+    kwargs.setdefault("surface", ("app",))
+    return ai_tool(**kwargs)
+
+
+def _register_as_tool(
+    func,
     *,
-    name: str | None = None,
-    title: str | None = None,
-    kind: ToolKind = ToolKind.QUERY,
-    surface: tuple[str, ...] = ("app",),
-    module: str = "业务功能",
-    risk: RiskLevel = RiskLevel.LOW,
-    confirm: bool | None = None,
-    check: Callable | None = None,
-    data_target: str = "",
-    view: str = "",
-    serializer=None,
+    name,
+    kind,
+    title,
+    description,
+    module,
+    surface,
+    risk,
+    check,
+    data_target,
+    view,
+    serializer,
+    parameters,
 ):
-    """把一个普通函数暴露给 AI，参数 schema 从签名自动生成。
+    """把普通函数注册成工具：schema 优先取序列化器，其次取函数签名。"""
+    from .toolbox import register_tool
 
-        @business_tool(title="子网使用率", module="资产管理")
-        def subnet_usage(user, subnet_id: int):
-            # 返回子网已用/总量
-            ...
-    """
+    summary, param_docs = _split_docstring(func.__doc__ or "")
 
-    def decorator(func: Callable) -> Callable:
-        from .toolbox import register_tool
-
-        summary, param_docs = _split_docstring(func.__doc__ or "")
+    if parameters is None:
         if serializer is not None:
-            # 项目规范：参数以序列化器为准，别再手写 schema
             from .drf_schema import serializer_to_schema
 
             parameters = serializer_to_schema(serializer)
         else:
             parameters = _schema_from_signature(func, param_docs)
 
-        def handler(ctx):
-            data = ctx.args or {}
-            if serializer is not None:
-                instance = serializer(data=data)
-                if not instance.is_valid():
-                    return {
-                        "ok": False,
-                        "error": {"code": "invalid_arguments",
-                                  "message": "; ".join(
-                                      f"{k}: {'; '.join(v) if isinstance(v, list) else v}"
-                                      for k, v in instance.errors.items()
-                                  )},
-                    }
-                data = instance.validated_data
-            return func(ctx.user, **data)
+    def handler(ctx):
+        data = ctx.args or {}
+        if serializer is not None:
+            instance = serializer(data=data)
+            if not instance.is_valid():
+                return {
+                    "ok": False,
+                    "error": {
+                        "code": "invalid_arguments",
+                        "message": "参数校验失败 —— "
+                        + "; ".join(
+                            f"{key}: {'; '.join(val) if isinstance(val, list) else val}"
+                            for key, val in instance.errors.items()
+                        ),
+                    },
+                }
+            data = instance.validated_data
+        return func(ctx.user, **data)
 
-        register_tool(
-            name=name or func.__name__,
-            title=title or summary or func.__name__,
-            description=summary or "",
-            kind=kind,
-            module=module,
-            surface=surface,
-            risk=risk,
-            confirm=confirm,
-            check=check,
-            data_target=data_target,
-            view=view,
-            parameters=parameters,
-            handler=handler,
-        )
-        func.__ai_business_tool__ = True
-        return func
-
-    return decorator
+    register_tool(
+        name=name or func.__name__,
+        title=title or summary or func.__name__,
+        description=description or summary or "",
+        kind=kind,
+        module=module,
+        surface=surface,
+        risk=risk,
+        check=check,
+        data_target=data_target,
+        view=view,
+        parameters=parameters,
+        handler=handler,
+    )

@@ -403,10 +403,11 @@ for _spec in all_registered():
 # ---------------------------------------------------------------------------
 # 约定式写法：普通函数 + @business_tool，参数 schema 自动生成
 # ---------------------------------------------------------------------------
-from ai_assistant.core.decorators import RiskLevel as _Risk, business_tool
+from ai_assistant.core.decorators import ai_tool
 
 
-@business_tool(
+@ai_tool(
+    surface=("app",),
     title="IP 台账统计",
     module="资产管理",
     data_target="assets.ipaddress",
@@ -453,7 +454,8 @@ class IpQuerySerializer(_serializers.Serializer):
     )
 
 
-@business_tool(
+@ai_tool(
+    surface=("app",),
     title="按条件查询 IP 台账",
     module="资产管理",
     serializer=IpQuerySerializer,
