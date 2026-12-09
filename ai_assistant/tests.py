@@ -1150,3 +1150,34 @@ class AssistantSwitchTests(TestCase):
         state.enabled = True
         state.save()
         self.assertTrue(AssistantState.is_enabled())
+
+
+class UnregisteredToolCheckTests(TestCase):
+    """@ai_tool 用了却没注册，启动检查要报出来。"""
+
+    def test_warns_for_decorated_but_unregistered(self):
+        import sys
+        import types
+
+        from ai_assistant.checks import check_ai_tools_registered
+
+        module = types.ModuleType("fake_demo.ai_tools")
+
+        def forgotten(user):
+            return {"ok": True}
+
+        forgotten.__ai_tool__ = object()
+        module.forgotten = forgotten
+        sys.modules["fake_demo.ai_tools"] = module
+        try:
+            issues = check_ai_tools_registered(None)
+        finally:
+            sys.modules.pop("fake_demo.ai_tools", None)
+
+        self.assertTrue(any(issue.id == "ai_assistant.W001" for issue in issues))
+
+    def test_no_warning_for_registered_tools(self):
+        from ai_assistant.checks import check_ai_tools_registered
+
+        issues = [i for i in check_ai_tools_registered(None) if i.id == "ai_assistant.W001"]
+        self.assertEqual(issues, [])

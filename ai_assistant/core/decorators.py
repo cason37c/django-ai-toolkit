@@ -232,6 +232,8 @@ def _register_as_tool(
             data = instance.validated_data
         return func(ctx.user, **data)
 
+    func.__ai_registered__ = True
+
     register_tool(
         name=name or func.__name__,
         title=title or summary or func.__name__,

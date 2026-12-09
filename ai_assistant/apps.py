@@ -34,6 +34,9 @@ class AIAssistantConfig(AppConfig):
 
         grant_default_permission(dj_settings.AUTH_USER_MODEL)
 
-        # 3) 只有装了 admin 的项目才启用后台工具
+        # 启动检查：@ai_tool 有没有漏注册
+        from . import checks  # noqa: F401
+
+        # 4) 只有装了 admin 的项目才启用后台工具
         if "django.contrib.admin" in settings.INSTALLED_APPS:
             from .contrib.admin import introspection  # noqa: F401  注册 admin provider
