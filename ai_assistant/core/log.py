@@ -14,6 +14,8 @@ import uuid
 from typing import Any
 
 TRACE_ID: contextvars.ContextVar[str] = contextvars.ContextVar("ai_assistant_trace_id", default="-")
+# 谁触发了这次操作：http / ai-tool / cli …，用于区分人工操作与 AI 发起
+SOURCE: contextvars.ContextVar[str] = contextvars.ContextVar("ai_assistant_source", default="")
 
 # 字段名命中即打码
 _SENSITIVE = re.compile(
@@ -49,6 +51,21 @@ def reset_trace(token) -> None:
 
 def current_trace() -> str:
     return TRACE_ID.get()
+
+
+def set_source(source: str):
+    return SOURCE.set(source or "")
+
+
+def reset_source(token) -> None:
+    try:
+        SOURCE.reset(token)
+    except (ValueError, LookupError):  # pragma: no cover
+        pass
+
+
+def current_source() -> str:
+    return SOURCE.get()
 
 
 def _shorten(text: str) -> str:
@@ -97,6 +114,8 @@ class TraceFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if not getattr(record, "trace_id", None):
             record.trace_id = current_trace()
+        if not getattr(record, "source", None):
+            record.source = current_source()
         return True
 
 
@@ -109,6 +128,9 @@ class KVFormatter(logging.Formatter):
             f"{stamp}.{int(record.msecs):03d} {record.levelname:<5} "
             f"[{getattr(record, 'trace_id', '-')}] {record.name} {record.getMessage()}"
         )
+        source = getattr(record, "source", "")
+        if source:
+            head += f" source={source}"
         payload = getattr(record, "kv", None)
         if payload:
             head += " " + " ".join(f"{key}={_render(value)}" for key, value in payload.items())

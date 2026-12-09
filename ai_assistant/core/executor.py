@@ -120,6 +120,7 @@ def execute(
     log_event(
         log,
         "tool.execute",
+        source="ai-tool",
         name=spec.name,
         kind=spec.kind.value,
         arg_keys=sorted(args.keys()) if isinstance(args, dict) else type(args).__name__,
@@ -183,6 +184,7 @@ def execute(
     log_event(
         log,
         "tool.done",
+        source="ai-tool",
         name=spec.name,
         ok=ok,
         latency_ms=latency_ms,

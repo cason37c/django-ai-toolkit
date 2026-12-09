@@ -7,7 +7,15 @@ from __future__ import annotations
 
 import time
 
-from .log import get_logger, log_event, new_trace_id, reset_trace, set_trace
+from .log import (
+    get_logger,
+    log_event,
+    new_trace_id,
+    reset_source,
+    reset_trace,
+    set_source,
+    set_trace,
+)
 
 # 这些路径不打访问日志：静态资源太吵，健康检查没信息量
 SKIP_PREFIXES = (
@@ -41,6 +49,7 @@ class TraceMiddleware:
         trace_id = request.headers.get("X-Trace-Id") or new_trace_id()
         request.trace_id = trace_id
         token = set_trace(trace_id)
+        source_token = set_source("http")
 
         path = request.path
         should_log = path.startswith(LOG_PREFIXES) and not path.startswith(SKIP_PREFIXES)
@@ -62,6 +71,7 @@ class TraceMiddleware:
                 "request.failed",
                 extra={"kv": {"method": request.method, "path": path}},
             )
+            reset_source(source_token)
             reset_trace(token)
             raise
 
@@ -77,6 +87,7 @@ class TraceMiddleware:
             )
 
         response["X-Trace-Id"] = trace_id
+        reset_source(source_token)
         reset_trace(token)
         return response
 
