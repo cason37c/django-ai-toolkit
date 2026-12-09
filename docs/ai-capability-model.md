@@ -7,7 +7,7 @@
 
 | 面 | 谁能用 | 工具来源 | 权限 |
 |---|---|---|---|
-| `admin` | `is_staff`（能登录 /admin/） | `admin.site` 自动推导 + `@admin_tool` 方法 + 显式 `surface=("admin",)` 的注册工具 | `ModelAdmin.has_*_permission` |
+| `admin` | `is_staff`（能登录 /admin/） | `admin.site` 自动推导 + `@ai_tool（ModelAdmin 方法上）` 方法 + 显式 `surface=("admin",)` 的注册工具 | `ModelAdmin.has_*_permission` |
 | `app` | 已登录的业务用户 | `register_tool(surface=("app",))` | 业务自定 `check(request)`，如 `can_allocate` |
 
 判定发生在 `build_tools(request, surface)`：
@@ -33,7 +33,7 @@ HTTP 层还有一道：`AIViewMixin` 校验 `X-AI-Surface: admin` 必须 `is_sta
 
 ```python
 class AssistantStateAdmin(admin.ModelAdmin):
-    @admin_tool(kind=ToolKind.ACTION, title="启用或停用 AI 助手",
+    @ai_tool（ModelAdmin 方法上）(kind=ToolKind.ACTION, title="启用或停用 AI 助手",
                 risk=RiskLevel.HIGH, parameters={...})
     def switch_toggle(self, request, enabled=True): ...
 ```
@@ -62,4 +62,4 @@ register_tool(
 ## 排除规则
 
 `AI_ASSISTANT["EXCLUDE_APPS"]`（默认 `sessions`、`ai_assistant`）只拦
-**自动推导的 CRUD**；`@admin_tool` 的显式声明不受影响。
+**自动推导的 CRUD**；`@ai_tool（ModelAdmin 方法上）` 的显式声明不受影响。

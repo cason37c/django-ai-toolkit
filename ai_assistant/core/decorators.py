@@ -1,18 +1,21 @@
-"""声明后台能力：``@admin_tool`` 标在 ModelAdmin 的方法上。
+"""``@ai_tool``：把一个方法暴露给 AI 助手。
 
     class AssistantStateAdmin(admin.ModelAdmin):
-        @admin_tool(kind=ToolKind.QUERY, title="查看开关", description="...")
+        @ai_tool(kind=ToolKind.QUERY, title="查看开关", description="...")
         def switch_status(self, request):
             ...
 
-三条链路要说清：
+**这个装饰器只用在 ModelAdmin 的方法上**，产出的工具属于 admin 面
+（只有能登录后台的人能用）。
 
-* 自动 CRUD —— 注册 ModelAdmin 就自动有 list/get/create/update/delete，不用写代码；
-* 后台自定义 —— 用 ``@admin_tool`` 标在 ModelAdmin 方法上，只进 admin 面；
-* 业务能力 —— 用 ``register_tool(...)`` 注册普通函数，进 app 面（也可显式加 admin）。
+业务功能不用装饰器，用 ``register_tool(...)`` 注册普通函数，见
+``ai_assistant/core/toolbox.py``。
 
-``@ai_tool`` 是最初的名字，现在只作为 ``admin_tool`` 的等价别名保留，
-新代码一律用 ``@admin_tool``。
+三条产生工具的路径：
+
+* 自动 CRUD —— 注册 ModelAdmin 就自动有 list/get/create/update/delete；
+* 后台自定义 —— ModelAdmin 方法加 ``@ai_tool``；
+* 业务能力 —— 普通函数 + ``register_tool(...)``。
 """
 from __future__ import annotations
 
@@ -87,18 +90,3 @@ def ai_tool(
         return func
 
     return decorator
-
-
-def admin_tool(**kwargs) -> Callable:
-    """声明「后台能力」：标在 ModelAdmin 方法上，只在后台面出现。
-
-    命名上把两条链路分开：
-
-    * ``@admin_tool`` —— 后台能力。挂在 ModelAdmin 上，权限走
-      ``has_view/change/add/delete_permission``，工具只进后台面。
-    * ``@ai_tool``    —— 业务能力的通用标记（历史名），挂在业务 service 上，
-      通过 ``register_tool`` 进业务注册表。业务侧不要用它标 ModelAdmin。
-
-    当前两者共用同一份元数据标记，后续若需要物理隔离，再拆成两个标记。
-    """
-    return ai_tool(**kwargs)
