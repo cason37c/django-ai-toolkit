@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 
 from ai_assistant.core import agent
-from ai_assistant.core.decorators import RiskLevel, ToolKind, ai_tool
+from ai_assistant.core.decorators import RiskLevel, ToolKind, admin_tool, ai_tool
 from ai_assistant.core.executor import build_request, execute
 from ai_assistant.core.providers import build_tools
 from ai_assistant.models import Conversation, Message, PendingAction, ToolAudit
