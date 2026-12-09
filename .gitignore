@@ -24,3 +24,6 @@ build/
 dist/
 *.egg-info/
 .pip-cache/
+
+# 本地验证用的干净环境
+.ci-venv/

@@ -20,8 +20,19 @@ dependencies = [
 api = ["djangorestframework-simplejwt>=5.5"]
 # 后台主题（可选）
 theme = ["django-unfold>=0.81"]
-# 本地开发
-dev = ["djangorestframework-simplejwt>=5.5"]
+# 跑仓库里的示例项目
+demo = [
+    "django-unfold>=0.81",
+    "whitenoise>=6.6",
+    "djangorestframework-simplejwt>=5.5",
+]
+# 本地开发（示例项目 + 打包工具）
+dev = [
+    "django-unfold>=0.81",
+    "whitenoise>=6.6",
+    "djangorestframework-simplejwt>=5.5",
+    "build>=1.2",
+]
 
 [project.urls]
 Homepage = "https://github.com/cason37c/django-ai-toolkit"

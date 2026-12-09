@@ -16,7 +16,7 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-pip install -e ".[dev,theme]" whitenoise
+pip install -e ".[dev]"
 python manage.py migrate
 python manage.py seed_assets --with-demo    # 演示账号与资产数据
 python manage.py runserver 8010
