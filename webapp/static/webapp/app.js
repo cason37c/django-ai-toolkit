@@ -1035,6 +1035,7 @@ const _hoisted_13$2 = {
 };
 const _hoisted_14$1 = { key: 1 };
 
+const POS_KEY = 'aia.position';
 
 var App$1 = {
   __name: 'App',
@@ -1057,6 +1058,22 @@ const cfg = {
   ...props.config,
 };
 
+// 浮窗位置：可拖拽，记在 localStorage
+const pos = tk(
+  (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+      if (saved && typeof saved.right === 'number') return saved
+    } catch (err) {
+      /* 忽略损坏的缓存 */
+    }
+    return { right: 24, bottom: 24 }
+  })(),
+);
+
+let dragState = null;
+let dragged = false;
+
 const isAppSurface = iK(() => cfg.surface === 'app');
 
 const platformQuestion = iK(() =>
@@ -1071,7 +1088,46 @@ const open = tk(false);
 const draft = tk('');
 const { messages, busy, errorText, scrollHost, send, decide } = useChat(cfg);
 
+function startDrag(event) {
+  if (event.button !== undefined && event.button !== 0) return
+  dragState = {
+    x: event.clientX,
+    y: event.clientY,
+    right: pos.value.right,
+    bottom: pos.value.bottom,
+    moved: 0,
+  };
+  dragged = false;
+  window.addEventListener('pointermove', onDrag);
+  window.addEventListener('pointerup', endDrag);
+}
+
+function onDrag(event) {
+  if (!dragState) return
+  const dx = event.clientX - dragState.x;
+  const dy = event.clientY - dragState.y;
+  dragState.moved = Math.max(dragState.moved, Math.abs(dx) + Math.abs(dy));
+  if (dragState.moved > 4) dragged = true;
+  pos.value = {
+    right: Math.max(8, Math.min(window.innerWidth - 80, dragState.right - dx)),
+    bottom: Math.max(8, Math.min(window.innerHeight - 80, dragState.bottom - dy)),
+  };
+}
+
+function endDrag() {
+  window.removeEventListener('pointermove', onDrag);
+  window.removeEventListener('pointerup', endDrag);
+  if (dragState) {
+    localStorage.setItem(POS_KEY, JSON.stringify(pos.value));
+  }
+  dragState = null;
+}
+
 function toggle() {
+  if (dragged) {
+    dragged = false;
+    return
+  }
   open.value = !open.value;
   if (open.value) t3(() => textarea.value?.focus());
 }
@@ -1115,12 +1171,14 @@ return (_ctx, _cache) => {
           key: 0,
           class: "aia-launcher",
           type: "button",
-          title: "打开 AI 助手",
+          title: "拖动可移动，点击打开",
+          style: G({ right: pos.value.right + 'px', bottom: pos.value.bottom + 'px' }),
+          onPointerdown: startDrag,
           onClick: toggle
         }, [
           _cache[3] || (_cache[3] = ih("span", { class: "aia-launcher__icon" }, "AI", -1 /* CACHED */)),
           ih("span", _hoisted_2$a, eu(cfg.title), 1 /* TEXT */)
-        ]))
+        ], 36 /* STYLE, NEED_HYDRATION */))
       : (ie(), io("section", _hoisted_3$a, [
           ih("header", _hoisted_4$8, [
             ih("div", _hoisted_5$6, [

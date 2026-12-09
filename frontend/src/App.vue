@@ -19,6 +19,23 @@ const cfg = {
   ...props.config,
 }
 
+// 浮窗位置：可拖拽，记在 localStorage
+const POS_KEY = 'aia.position'
+const pos = ref(
+  (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(POS_KEY) || 'null')
+      if (saved && typeof saved.right === 'number') return saved
+    } catch (err) {
+      /* 忽略损坏的缓存 */
+    }
+    return { right: 24, bottom: 24 }
+  })(),
+)
+
+let dragState = null
+let dragged = false
+
 const isAppSurface = computed(() => cfg.surface === 'app')
 
 const platformQuestion = computed(() =>
@@ -33,7 +50,46 @@ const open = ref(false)
 const draft = ref('')
 const { messages, busy, errorText, scrollHost, send, decide } = useChat(cfg)
 
+function startDrag(event) {
+  if (event.button !== undefined && event.button !== 0) return
+  dragState = {
+    x: event.clientX,
+    y: event.clientY,
+    right: pos.value.right,
+    bottom: pos.value.bottom,
+    moved: 0,
+  }
+  dragged = false
+  window.addEventListener('pointermove', onDrag)
+  window.addEventListener('pointerup', endDrag)
+}
+
+function onDrag(event) {
+  if (!dragState) return
+  const dx = event.clientX - dragState.x
+  const dy = event.clientY - dragState.y
+  dragState.moved = Math.max(dragState.moved, Math.abs(dx) + Math.abs(dy))
+  if (dragState.moved > 4) dragged = true
+  pos.value = {
+    right: Math.max(8, Math.min(window.innerWidth - 80, dragState.right - dx)),
+    bottom: Math.max(8, Math.min(window.innerHeight - 80, dragState.bottom - dy)),
+  }
+}
+
+function endDrag() {
+  window.removeEventListener('pointermove', onDrag)
+  window.removeEventListener('pointerup', endDrag)
+  if (dragState) {
+    localStorage.setItem(POS_KEY, JSON.stringify(pos.value))
+  }
+  dragState = null
+}
+
 function toggle() {
+  if (dragged) {
+    dragged = false
+    return
+  }
   open.value = !open.value
   if (open.value) nextTick(() => textarea.value?.focus())
 }
@@ -73,7 +129,15 @@ watch(
 
 <template>
   <div class="aia-shell">
-    <button v-if="!open" class="aia-launcher" type="button" title="打开 AI 助手" @click="toggle">
+    <button
+      v-if="!open"
+      class="aia-launcher"
+      type="button"
+      title="拖动可移动，点击打开"
+      :style="{ right: pos.right + 'px', bottom: pos.bottom + 'px' }"
+      @pointerdown="startDrag"
+      @click="toggle"
+    >
       <span class="aia-launcher__icon">AI</span>
       <span class="aia-launcher__label">{{ cfg.title }}</span>
     </button>
