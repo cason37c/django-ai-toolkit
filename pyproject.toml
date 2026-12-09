@@ -9,7 +9,7 @@ description = "通用 Django AI 助手：把项目能力变成 LLM 可调用的�
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "Django>=4.2",
+    "Django>=4.2,<6.0",
     "httpx>=0.27",
     # 核心接口（core/urls、core/views）在导入期就依赖 DRF
     "djangorestframework>=3.15",

@@ -44,3 +44,7 @@ examples/minimal/db.sqlite3
 
 # 部署密钥（不提交）
 .ssh/
+
+# 本地虚拟环境与 pip 临时目录
+.venv*/
+pip-*/
