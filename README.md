@@ -25,12 +25,14 @@
 - 后台端可以用**所有**工具：既管用户，也能查/改业务数据（超级管理员本来就该有全权）
 - 具体某个工具给谁，由注册时的 `surface` 决定；写操作另有权限位和确认卡片把关
 
-示例项目里的实际数量：
+想看当前项目实际暴露了什么，别数文档，直接跑：
 
+```bash
+python manage.py ai_tools --surface admin   # 后台面
+python manage.py ai_tools --surface app     # 业务面
 ```
-业务面 17 个（auth_ 0 个）
-后台面 33 个（auth_ 10，asset_ 17，合规/权限/开关 6）
-```
+
+数量会随工具增减变化，文档不写死。
 
 ## 接入一个新项目
 
@@ -261,8 +263,8 @@ assets/
 ├── models.py      NetworkZone / Subnet / IpAddress
 ├── services.py    ← 唯一事实来源：分配、回收、利用率、规划、定位
 ├── api.py         DRF 接口（/api/assets/），供 SPA 调用
-├── ai_tools.py    15 个 register_tool + 2 个 @ai_tool 函数（含序列化器示例）
-└── tests.py       66 个用例
+├── ai_tools.py    工具声明：register_tool（手写 schema）与 @ai_tool（序列化器驱动）两种写法都有示例
+└── tests.py       业务模块的测试
 ```
 
 **三层分工**：
@@ -423,7 +425,8 @@ python manage.py eval_ai --keep     # 保留会话，可在 admin 里回看
 当前基线（`deepseek-flash`，业务面）：
 
 ```
-通过 13/13（100%） · 平均 3.4s · 平均工具调用 1.9 次 · 生成确认卡片 5 个
+每次跑完会写 `evals/last-run.json`（通过率、耗时、工具调用次数、逐题明细），
+以那个文件为准，文档只记结论方向。
 ```
 
 早期版本里，「删除还有 IP 的子网」这一题会直接提出删除（服务端会拒绝兜底）。
@@ -469,7 +472,7 @@ python manage.py eval_ai --keep              # 保留会话，便于在后台回
 ## 测试
 
 ```bash
-python manage.py test          # 147 个用例
+python manage.py test          # 跑全部用例
 cd frontend && npm install && npm run smoke && npm run smoke:spa
 ```
 
