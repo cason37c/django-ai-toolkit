@@ -4,11 +4,15 @@ from django import forms
 from django.contrib import admin, messages
 from django.utils.html import format_html
 
-# 后台主题（django-unfold）是可选依赖：没装就用原生 admin 的样式
-try:  # pragma: no cover - 取决于安装环境
+# 后台主题（django-unfold）是可选依赖。
+# 注意：要判断「有没有启用」（是否在 INSTALLED_APPS 里），不能只判断能否 import——
+# 装了但没启用的项目，用 unfold 的 ModelAdmin 会找不到 unfold 的模板。
+from django.conf import settings as _django_settings
+
+if "unfold" in _django_settings.INSTALLED_APPS:  # pragma: no cover - 取决于安装环境
     from unfold.admin import ModelAdmin as UnfoldModelAdmin
     from unfold.admin import TabularInline as UnfoldTabularInline
-except ImportError:  # pragma: no cover
+else:  # pragma: no cover
     from django.contrib.admin import ModelAdmin as UnfoldModelAdmin
     from django.contrib.admin import TabularInline as UnfoldTabularInline
 
