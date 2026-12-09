@@ -14,10 +14,10 @@ from django.utils import timezone
 
 from ..conf import ai_settings
 from .executor import build_request, execute
-from .retrieval import select_tools
 from .scope import is_in_scope, off_topic_reply
 from .scope_observe import record as record_scope
 from .providers import build_tools, capabilities
+from .discovery import drain_activated, set_pool
 from .llm import LLMError, LLMNotConfigured, stream_chat
 from .log import current_trace, get_logger, log_event
 from ..models import Conversation, Message, PendingAction
@@ -354,39 +354,28 @@ def resume_after_action(
     yield from _run_loop(conversation, user, surface)
 
 
+META_TOOLS = {"list_tools", "find_tools", "describe_tool"}
+
+
 def _run_loop(conversation: Conversation, user, surface: str = "admin") -> Generator[dict, None, None]:
     request = build_request(user)
-    specs = build_tools(request, surface)
+    all_specs = build_tools(request, surface)
+    all_by_name = {s.name: s for s in all_specs}
 
-    # 工具多了就只发相关的：控制 token 与选择准确率
-    retrieval = ai_settings()["TOOL_RETRIEVAL"]
-    if retrieval["ENABLED"] and len(specs) > retrieval["THRESHOLD"]:
-        query = (
-            conversation.messages.filter(role="user")
-            .order_by("-id")
-            .values_list("content", flat=True)
-            .first()
-            or ""
-        )
-        selected = select_tools(
-            specs,
-            query,
-            top_k=retrieval["TOP_K"],
-            always=retrieval["ALWAYS"],
-        )
-        if len(selected) < len(specs):
-            log_event(
-                log,
-                "tools.retrieved",
-                total=len(specs),
-                selected=len(selected),
-                query=query[:40],
-            )
-            specs = selected
+    # 工具发现开启时，先只给元工具 + 配置的核心工具，其余按需 describe
+    discovery = ai_settings()["TOOL_DISCOVERY"]
+    discovery_on = bool(discovery["ENABLED"])
+    if discovery_on:
+        keep = META_TOOLS | set(discovery["CORE"])
+        specs = [s for s in all_specs if s.name in keep]
+    else:
+        specs = list(all_specs)
 
     specs_by_name = {s.name: s for s in specs}
     tool_payload = [s.to_openai() for s in specs]
     system_prompt = build_system_prompt(user, specs, conversation.page_context, surface)
+    # 每轮都把工具池刷新一遍，元工具（list/find/describe）始终可用
+    set_pool(all_specs)
 
     max_steps = ai_settings()["MAX_STEPS"]
     log_event(
@@ -441,6 +430,13 @@ def _run_loop(conversation: Conversation, user, surface: str = "admin") -> Gener
         paused = yield from _handle_tool_calls(
             conversation, user, assistant_message, tool_calls, specs_by_name
         )
+        if discovery_on:
+            for name in drain_activated():
+                spec = all_by_name.get(name)
+                if spec is not None and name not in specs_by_name:
+                    specs_by_name[name] = spec
+                    tool_payload.append(spec.to_openai())
+                    log_event(log, "tool.activated", name=name)
         if paused:
             log_event(log, "turn.paused", conversation_id=conversation.id, step=step + 1)
             return

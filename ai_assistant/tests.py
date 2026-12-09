@@ -1183,47 +1183,6 @@ class UnregisteredToolCheckTests(TestCase):
         self.assertEqual(issues, [])
 
 
-class ToolRetrievalTests(TestCase):
-    """工具多了要能按问题挑出相关的几个，控制 token。"""
-
-    def setUp(self):
-        from django.contrib.auth import get_user_model
-
-        from ai_assistant.core.executor import build_request
-        from ai_assistant.core.providers import build_tools
-
-        User = get_user_model()
-        user = User.objects.create_superuser("root", "", "pwd-123456")
-        self.specs = build_tools(build_request(user), "admin")
-
-    def test_picks_action_tool_for_allocation_question(self):
-        from ai_assistant.core.retrieval import select_tools
-
-        picked = select_tools(self.specs, "给 10.20.1.0/24 分配一个 IP", top_k=8)
-        names = {spec.name for spec in picked}
-        self.assertIn("asset_ip_allocate", names)
-        self.assertLessEqual(len(picked), 8)
-
-    def test_picks_switch_tool_for_switch_question(self):
-        from ai_assistant.core.retrieval import select_tools
-
-        picked = select_tools(self.specs, "AI 助手现在开着吗", top_k=8)
-        self.assertIn("assistant_switch_status", {spec.name for spec in picked})
-
-    def test_unrelated_question_is_still_bounded(self):
-        from ai_assistant.core.retrieval import select_tools
-
-        picked = select_tools(self.specs, "今天天气怎么样", top_k=8)
-        self.assertLessEqual(len(picked), 8)
-        self.assertGreater(len(picked), 0)
-
-    def test_short_list_is_returned_untouched(self):
-        from ai_assistant.core.retrieval import select_tools
-
-        small = self.specs[:5]
-        self.assertEqual(select_tools(small, "随便问问", top_k=8), small)
-
-
 class ScopeGuardTests(TestCase):
     """话题边界：无关问题不该消耗模型调用。"""
 
@@ -1340,3 +1299,52 @@ class ScopeObserveTests(TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["reason"], "no_match")
             self.assertFalse(rows[0]["in_scope"])
+
+
+class ToolDiscoveryTests(TestCase):
+    """工具发现：先给名字，describe 之后才能用。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.executor import build_request
+        from ai_assistant.core.providers import build_tools
+
+        User = get_user_model()
+        self.user = User.objects.create_superuser("u5", "", "pwd-123456")
+        self.specs = build_tools(build_request(self.user), "app")
+        self.by_name = {spec.name: spec for spec in self.specs}
+
+    def _call(self, name, args):
+        from ai_assistant.core.discovery import set_pool
+        from ai_assistant.core.executor import build_request, execute
+
+        set_pool(self.specs)
+        return execute(self.by_name[name], args, self.user)
+
+    def test_list_tools_returns_names_only(self):
+        result = self._call("list_tools", {})
+        self.assertTrue(result.ok)
+        rows = result.payload["data"]["tools"]
+        self.assertTrue(rows)
+        self.assertIn("name", rows[0])
+        self.assertNotIn("parameters", rows[0])
+
+    def test_find_tools_matches_keyword(self):
+        result = self._call("find_tools", {"query": "分配 IP"})
+        names = {row["name"] for row in result.payload["data"]["tools"]}
+        self.assertIn("asset_ip_allocate", names)
+
+    def test_describe_returns_schema_and_activates(self):
+        from ai_assistant.core.discovery import drain_activated, set_pool
+
+        set_pool(self.specs)
+        result = self._call("describe_tool", {"name": "asset_ip_allocate"})
+        self.assertTrue(result.ok)
+        self.assertIn("parameters", result.payload["data"])
+        self.assertEqual(drain_activated(), ["asset_ip_allocate"])
+
+    def test_describe_unknown_tool(self):
+        result = self._call("describe_tool", {"name": "no_such_tool"})
+        self.assertFalse(result.ok)
+        self.assertIn("没有工具", result.payload["error"]["message"])

@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from .retrieval import score, tokenize
+from .matching import score, tokenize
 
 # 寒暄/礼貌用语：不调模型也能回，不该被当成越界
 GREETINGS = {

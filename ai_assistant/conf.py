@@ -35,12 +35,11 @@ DEFAULTS = {
     "EXCLUDE_MODELS": [],
     "INCLUDE_ONLY_MODELS": [],
     "MAX_TOOLS_PER_TURN": 48,
-    # 工具检索：工具数超过阈值时只发相关的 TOP_K 个给模型，控制 token 与选择准确率
-    "TOOL_RETRIEVAL": {
-        "ENABLED": True,
-        "THRESHOLD": 40,     # 超过这么多工具才启用（低于此值时行为不变）
-        "TOP_K": 12,
-        "ALWAYS": [],         # 每次都必带的工具名
+    # 工具发现：默认关闭。开启后模型先看到 list/find/describe 三个元工具，
+    # 需要某个工具时再加载它的定义（见 core/discovery.py）
+    "TOOL_DISCOVERY": {
+        "ENABLED": False,
+        "CORE": [],          # 每次都直接加载的工具名
     },
     "PANEL_ENABLED": True,
     "PANEL_TITLE": "AI 助手",
