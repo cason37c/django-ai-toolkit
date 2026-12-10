@@ -591,7 +591,8 @@ def _handle_tool_calls(
                 "ok": result.ok,
                 "summary": result.summary,
                 "latency_ms": result.latency_ms,
-                "ui": build_ui(spec, result.payload),
+                "ui": (result.payload.get("ui") if isinstance(result.payload, dict) else None)
+                or build_ui(spec, result.payload),
             },
         )
 

@@ -181,6 +181,11 @@ def execute(
 
     llm_payload, policy_mode = apply_policy(spec, payload)
 
+    # payload["ui"] 是**只给界面看的卡片数据**（可以包含合规上不允许出网的真实值），
+    # 一旦进入模型上下文就等于绕过了合规，所以这里无条件剔除。
+    if isinstance(llm_payload, dict):
+        llm_payload = {key: value for key, value in llm_payload.items() if key != "ui"}
+
     log_event(
         log,
         "tool.done",

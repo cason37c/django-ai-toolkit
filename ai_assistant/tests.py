@@ -1523,3 +1523,43 @@ class BusinessSurfaceResumeTests(TestCase):
         self.assertEqual(pending.status, "executed", pending.error)
         self.assertEqual(pending.args, {"value": "done"}, "参数应在提议时落库")
         self.assertEqual(self.executed, ["done"])
+
+
+class UiChannelTests(TestCase):
+    """工具的 ui 卡片只给界面，绝不能进模型上下文。"""
+
+    def test_ui_is_stripped_from_llm_payload(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.decorators import ToolKind
+        from ai_assistant.core.executor import build_request, execute
+        from ai_assistant.core.toolbox import register_tool, unregister_tool
+
+        card = {
+            "type": "entity.table",
+            "props": {"title": "凭据", "columns": [{"key": "password", "label": "密码"}],
+                      "rows": [{"id": 1, "cells": {"password": "明文-只给界面"}}]},
+        }
+
+        def handler(ctx):
+            return {"ok": True, "data": [{"password": "明文-给模型前会被脱敏"}], "ui": card}
+
+        register_tool(
+            name="ui_card_demo",
+            title="带卡片的工具",
+            description="测试用。",
+            kind=ToolKind.QUERY,
+            surface=("app",),
+            parameters={"type": "object", "properties": {}, "additionalProperties": False},
+            handler=handler,
+        )
+        self.addCleanup(unregister_tool, "ui_card_demo")
+
+        user = get_user_model().objects.create_user("u_ui", "", "pwd-123456")
+        from ai_assistant.core.providers import build_tools
+
+        spec = {s.name: s for s in build_tools(build_request(user), "app")}["ui_card_demo"]
+        result = execute(spec, {}, user)
+
+        self.assertIn("ui", result.payload, "界面侧应保留卡片")
+        self.assertNotIn("ui", result.llm_payload, "模型侧不能拿到卡片数据")
