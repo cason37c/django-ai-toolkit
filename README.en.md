@@ -187,17 +187,15 @@ python manage.py eval_ai                       # 13-question benchmark
 
 ## Docs
 
-| Doc | Language | Content |
-|---|---|---|
-| [docs/quickstart.en.md](docs/quickstart.en.md) | EN | zero to first tool |
-| [docs/architecture.en.md](docs/architecture.en.md) | EN | design decisions, layers, trade-offs |
-| [docs/ai-capability-model.en.md](docs/ai-capability-model.en.md) | EN | how to add capabilities correctly |
-| [docs/quickstart.md](docs/quickstart.md) | 中文 | quickstart |
-| [docs/architecture.md](docs/architecture.md) | 中文 | architecture |
-| [docs/ai-capability-model.md](docs/ai-capability-model.md) | 中文 | capability model |
-| [CHANGELOG.md](CHANGELOG.md) | 中文 | release notes |
+| Doc | 中文 | English | Content |
+|---|---|---|---|
+| Quickstart | [quickstart.md](docs/quickstart.md) | [quickstart.en.md](docs/quickstart.en.md) | install, configure, first tool |
+| Architecture | [architecture.md](docs/architecture.md) | [architecture.en.md](docs/architecture.en.md) | decisions, layers, trade-offs |
+| Capability model | [ai-capability-model.md](docs/ai-capability-model.md) | [ai-capability-model.en.md](docs/ai-capability-model.en.md) | how to add capabilities |
+| Admin pages | [admin-pages.md](docs/admin-pages.md) | — | what each page does |
+| Changelog | [CHANGELOG.md](CHANGELOG.md) | — | release notes |
 
-`admin-pages.md` and `CHANGELOG.md` are Chinese only for now.
+Chinese README: [README.md](README.md).
 
 ---
 

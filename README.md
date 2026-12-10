@@ -29,12 +29,9 @@
 只想用框架：按快速开始从 GitHub 安装（尚未发布 PyPI），然后接入；
 想跑完整演示：按下面「本地运行」启动示例项目。
 
-## 两种使用面（surface）
+> 文档清单（中英对照）见 [文档](#文档)。
 
-> 新增能力的标准写法见 [docs/ai-capability-model.md](docs/ai-capability-model.md)；
-> 后台每个页面是干什么的见 [docs/admin-pages.md](docs/admin-pages.md)；
-> 整体设计思路与架构见 [docs/architecture.md](docs/architecture.md)。
-> 英文版：[README.en.md](README.en.md) · [Quickstart](docs/quickstart.en.md) · [Architecture](docs/architecture.en.md) · [Capability model](docs/ai-capability-model.en.md)。
+## 两种使用面（surface）
 
 | surface | 谁用 | 工具从哪来 | 鉴权 |
 |---|---|---|---|
@@ -499,6 +496,20 @@ python manage.py eval_ai --keep              # 保留会话，便于在后台回
 python manage.py test          # 跑全部用例
 cd frontend && npm install && npm run smoke && npm run smoke:spa
 ```
+
+## 文档
+
+| 文档 | 中文 | English | 内容 |
+|---|---|---|---|
+| 快速开始 | [quickstart.md](docs/quickstart.md) | [quickstart.en.md](docs/quickstart.en.md) | 装包、配置、写第一个工具 |
+| 架构说明 | [architecture.md](docs/architecture.md) | [architecture.en.md](docs/architecture.en.md) | 设计决策、分层、取舍 |
+| 能力规范 | [ai-capability-model.md](docs/ai-capability-model.md) | [ai-capability-model.en.md](docs/ai-capability-model.en.md) | 新增能力的标准写法 |
+| 后台页面 | [admin-pages.md](docs/admin-pages.md) | — | 每页干什么 |
+| 更新日志 | [CHANGELOG.md](CHANGELOG.md) | — | 版本变更 |
+
+英文 README：[README.en.md](README.en.md)。
+
+---
 
 ## 已知限制
 
