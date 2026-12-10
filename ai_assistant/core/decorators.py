@@ -83,7 +83,7 @@ def ai_tool(
     """
 
     def decorator(func: Callable) -> Callable:
-        if "app" in tuple(surface):
+        if enabled and "app" in surface:
             _register_as_tool(
                 func,
                 name=name,
@@ -93,6 +93,7 @@ def ai_tool(
                 module=module,
                 surface=surface,
                 risk=risk,
+                confirm=True if confirm else None,
                 check=check,
                 data_target=data_target,
                 view=view,
@@ -196,6 +197,7 @@ def _register_as_tool(
     module,
     surface,
     risk,
+    confirm,
     check,
     data_target,
     view,
@@ -245,6 +247,8 @@ def _register_as_tool(
         module=module,
         surface=surface,
         risk=risk,
+        # 业务装饰器过去忽略 confirm=False，显式关闭仍由 register_tool 提供。
+        confirm=confirm,
         check=check,
         data_target=data_target,
         view=view,

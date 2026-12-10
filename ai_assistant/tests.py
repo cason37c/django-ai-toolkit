@@ -5,11 +5,13 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
+from django.utils import timezone
 
 from ai_assistant.core import agent
 from ai_assistant.core.decorators import RiskLevel, ToolKind, ai_tool
@@ -388,6 +390,42 @@ class AgentLoopTests(TestCase):
         self.assertTrue(events_of(events, "done"))
         self.assertFalse(events_of(events, "error"))
 
+    @override_settings(AI_ASSISTANT={"MAX_TOOLS_PER_TURN": 3})
+    def test_discovery_resolves_tools_outside_the_model_budget(self):
+        from ai_assistant.core.providers import find_tool
+        from ai_assistant.core.toolbox import register_tool, unregister_tool
+        from ai_assistant.testing import assistant_state
+
+        name = "late_catalog_tool"
+        register_tool(
+            name=name, title="目录末尾工具", description="验证工具发现",
+            module="zz", handler=lambda ctx: {"data": {"seen": True}},
+        )
+        self.addCleanup(unregister_tool, name)
+        fake = FakeLLM(
+            {"tool_calls": [tool_call("describe", "describe_tool", {"name": name})]},
+            {"tool_calls": [tool_call("late", name, {})]},
+            {"content": "已找到"},
+        )
+
+        with (
+            assistant_state(discovery=True),
+            patch("ai_assistant.core.agent.stream_chat", wraps=fake) as stream,
+        ):
+            available = find_tool(build_request(self.admin), name, "app")
+            events = collect(agent.start_turn(self.conversation, self.admin, "执行查询", surface="app"))
+
+        self.assertIsNotNone(available)
+        sent = [
+            {item["function"]["name"] for item in call.args[1]}
+            for call in stream.call_args_list
+        ]
+        self.assertNotIn(name, sent[0])
+        self.assertIn(name, sent[1])
+        self.assertTrue(all(len(names) <= 3 for names in sent))
+        self.assertTrue(any(result["name"] == name and result["ok"]
+                            for result in events_of(events, "tool_result")))
+
 
 # ---------------------------------------------------------------------------
 class PanelTests(TestCase):
@@ -748,6 +786,103 @@ class ConfirmEndpointTests(TestCase):
         self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
         pending.refresh_from_db()
         self.assertEqual(pending.status, "rejected")
+
+    def test_confirmation_persists_before_the_client_reads_the_stream(self):
+        pending = PendingAction.objects.create(
+            conversation=self.conversation,
+            user=self.admin,
+            tool_call_id="saved_call",
+            tool_name="auth_user_update",
+            args={"id": self.target.pk, "last_name": "保存"},
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+
+        response = self.client.post(
+            f"/api/ai/actions/{pending.pk}/confirm/",
+            {"last_name": "替换参数"},
+            **self._auth(),
+        )
+        self.assertEqual(response.status_code, 200)
+        response.close()
+
+        pending.refresh_from_db()
+        self.target.refresh_from_db()
+        self.assertEqual(pending.status, "executed")
+        self.assertEqual(self.target.last_name, "保存")
+        self.assertTrue(self.conversation.messages.filter(
+            role="tool", tool_call_id="saved_call",
+        ).exists())
+
+        status_response = self.client.get(f"/api/ai/actions/{pending.pk}/", **self._auth())
+        self.assertEqual(status_response.status_code, 200)
+        self.assertEqual(status_response.json()["status"], "executed")
+        retry = self.client.post(f"/api/ai/actions/{pending.pk}/confirm/", **self._auth())
+        self.assertEqual(retry.status_code, 409)
+
+    def test_action_can_only_be_confirmed_or_read_on_its_original_surface(self):
+        pending = PendingAction.objects.create(
+            conversation=self.conversation,
+            user=self.admin,
+            tool_call_id="binding",
+            tool_name="auth_user_update",
+            args={"id": self.target.pk, "last_name": "改"},
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+        app_auth = {**self._auth(), "HTTP_X_AI_SURFACE": "app"}
+        url = f"/api/ai/actions/{pending.pk}/"
+        self.assertEqual(self.client.post(f"{url}confirm/", **app_auth).status_code, 404)
+        self.assertEqual(self.client.get(url, **app_auth).status_code, 404)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, "pending")
+
+    def test_expired_action_cannot_be_executed(self):
+        pending = PendingAction.objects.create(
+            conversation=self.conversation,
+            user=self.admin,
+            tool_call_id="expired_call",
+            tool_name="auth_user_update",
+            args={"id": self.target.pk, "last_name": "改"},
+            expires_at=timezone.now() - timedelta(minutes=1),
+        )
+
+        response = self.client.post(f"/api/ai/actions/{pending.pk}/confirm/", **self._auth())
+
+        self.assertEqual(response.status_code, 410)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, "expired")
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.last_name, "")
+
+    def test_failed_handler_rolls_back_and_persists_the_failure(self):
+        from django.db import IntegrityError
+
+        from ai_assistant.core.toolbox import register_tool, unregister_tool
+
+        def handler(ctx):
+            User.objects.filter(pk=self.target.pk).update(last_name="未提交")
+            raise IntegrityError("测试用数据库错误")
+
+        name = "failing_approval"
+        register_tool(name=name, title=name, description=name, kind=ToolKind.ACTION,
+                      surface=("admin",), handler=handler)
+        self.addCleanup(unregister_tool, name)
+        pending = PendingAction.objects.create(
+            conversation=self.conversation,
+            user=self.admin,
+            tool_call_id="failed_call",
+            tool_name=name,
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+        with self.assertLogs("ai_assistant.core.executor", level="ERROR"):
+            response = self.client.post(f"/api/ai/actions/{pending.pk}/confirm/", **self._auth())
+        self.assertEqual(response.status_code, 200)
+        response.close()
+
+        self.target.refresh_from_db()
+        pending.refresh_from_db()
+        self.assertEqual(self.target.last_name, "")
+        self.assertEqual(pending.status, "failed")
+        self.assertEqual(ToolAudit.objects.get(tool_name=name).status, "failed")
 
     def test_cannot_confirm_others_action(self):
         from rest_framework_simplejwt.tokens import RefreshToken
@@ -1113,6 +1248,43 @@ class AiToolDecoratorTests(TestCase):
             admin.site.unregister(User)
             admin.site.register(User, original.__class__)
             clear_catalog()
+
+    def test_app_decorator_respects_disabled_tools(self):
+        from ai_assistant.core.toolbox import all_registered, unregister_tool
+
+        self.addCleanup(unregister_tool, "disabled_business_action")
+
+        @ai_tool(surface=("app",), name="disabled_business_action", enabled=False)
+        def disabled_tool(user):
+            return {}
+
+        self.assertNotIn("disabled_business_action", {spec.name for spec in all_registered()})
+
+    def test_app_decorator_honors_requested_confirmation(self):
+        from ai_assistant.core.toolbox import all_registered, unregister_tool
+
+        self.addCleanup(unregister_tool, "confirmed_business_action")
+        with override_settings(AI_ASSISTANT={"CONFIRM_POLICY": "never"}):
+            @ai_tool(surface=("app",), name="confirmed_business_action",
+                     kind=ToolKind.ACTION, confirm=True)
+            def confirmed_tool(user):
+                return {}
+
+        spec = next(spec for spec in all_registered() if spec.name == "confirmed_business_action")
+        self.assertTrue(spec.confirm)
+
+    def test_app_decorator_keeps_global_confirmation_for_legacy_false(self):
+        from ai_assistant.core.toolbox import all_registered, unregister_tool
+
+        self.addCleanup(unregister_tool, "legacy_business_action")
+        with override_settings(AI_ASSISTANT={"CONFIRM_POLICY": "always"}):
+            @ai_tool(surface=("app",), name="legacy_business_action",
+                     kind=ToolKind.ACTION, confirm=False)
+            def legacy_tool(user):
+                return {}
+
+        spec = next(spec for spec in all_registered() if spec.name == "legacy_business_action")
+        self.assertTrue(spec.confirm)
 
 
 class AssistantSwitchTests(TestCase):
@@ -1563,6 +1735,35 @@ class UiChannelTests(TestCase):
 
         self.assertIn("ui", result.payload, "界面侧应保留卡片")
         self.assertNotIn("ui", result.llm_payload, "模型侧不能拿到卡片数据")
+
+    @override_settings(AI_ASSISTANT={"MAX_TOOL_RESULT_BYTES": 256})
+    def test_large_tool_result_is_filtered_before_model_serialization(self):
+        from ai_assistant.core.toolbox import register_tool, unregister_tool
+        from ai_assistant.models import DataPolicy, FieldPolicy
+
+        card = {"type": "entity.detail", "props": {"value": "synthetic-card-only"}}
+
+        def handler(ctx):
+            return {
+                "ok": True,
+                "ui": card,
+                "data": {"internal_note": "synthetic-field-only", "text": "文" * 500},
+            }
+
+        name = "large_result"
+        spec = register_tool(name=name, title=name, description=name, handler=handler)
+        self.addCleanup(unregister_tool, name)
+        policy = DataPolicy.objects.create(target=name, mode="mask")
+        FieldPolicy.objects.create(policy=policy, target=name, field="internal_note", mode="mask")
+        user = User.objects.create_user("large_result_user")
+
+        result = execute(spec, {}, user)
+
+        self.assertEqual(result.ui, card)
+        self.assertTrue(result.llm_payload["truncated"])
+        self.assertIn("***", result.llm_payload["data"])
+        self.assertNotIn("synthetic-field-only", result.llm_payload["data"])
+        self.assertNotIn("synthetic-card-only", result.llm_payload["data"])
 
 
 class MaskedFieldGuidanceTests(TestCase):

@@ -517,4 +517,4 @@ cd frontend && npm install && npm run smoke && npm run smoke:spa
 - 局部更新依赖表单初值回填，多表单（fieldsets 动态表单）的复杂 `ModelAdmin` 需适配。
 - 模型调用是同步流式的；生产用 ASGI（uvicorn）或 gunicorn + gevent。
 - 单轮只确认一个写操作，同轮后续调用标记为「已跳过」。
-- 工具超过 `MAX_TOOLS_PER_TURN`（默认 48）会被截断并打 warning。
+- `MAX_TOOLS_PER_TURN`（默认 48）限制每次发送给模型的工具定义数。能力目录、工具搜索和动作确认仍使用当前账号的完整授权工具集合。

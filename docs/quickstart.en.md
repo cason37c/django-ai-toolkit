@@ -12,19 +12,19 @@ Design rationale: [architecture.md](architecture.md) (Chinese).
 > Not on PyPI yet — install from GitHub.
 
 ```bash
-pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.0"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1"
 ```
 
 Business pages need JWT (the `{% ai_panel %}` tag relies on it):
 
 ```bash
-pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.0#egg=django-ai-toolkit[api]"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1#egg=django-ai-toolkit[api]"
 ```
 
 Admin theme (django-unfold):
 
 ```bash
-pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.0#egg=django-ai-toolkit[theme]"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1#egg=django-ai-toolkit[theme]"
 ```
 
 Local development (editable):

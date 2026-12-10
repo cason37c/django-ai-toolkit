@@ -8,16 +8,20 @@ from __future__ import annotations
 import json
 import logging
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
 
 from django.contrib.messages.storage.base import BaseStorage
+from django.db import transaction
 
 from ..conf import ai_settings
+from .decorators import ToolKind
 from .errors import ToolError, ToolPermissionDenied
 from .log import get_logger, log_event
 from .registry import ToolSpec
 from .schema import ToolArgumentError, validate_args
+from .ui import build_ui
 
 logger = logging.getLogger(__name__)
 log = get_logger("executor")
@@ -49,7 +53,8 @@ class ExecutionResult:
     payload: dict
     summary: str
     latency_ms: int
-    llm_payload: dict | None = None  # 经过合规策略处理、真正发给模型的内容
+    llm_payload: dict
+    ui: dict | None = None
 
 
 def build_request(user):
@@ -73,19 +78,19 @@ def _session_stub():
         return {}
 
 
-def _truncate(payload: dict) -> dict:
-    limit = ai_settings()["MAX_TOOL_RESULT_BYTES"]
+def _truncate(payload: dict, limit: int) -> dict:
     try:
-        encoded = json.dumps(payload, ensure_ascii=False, default=str)
+        encoded = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
     except (TypeError, ValueError):
-        return {"ok": True, "data": str(payload)[:limit], "truncated": True}
-    if len(encoded.encode("utf-8")) <= limit:
+        return {"ok": payload.get("ok", True), "truncated": True,
+                "note": "结果无法序列化，请调整工具输出。"}
+    if len(encoded) <= limit:
         return payload
     return {
         "ok": payload.get("ok", True),
         "truncated": True,
         "note": f"结果过大已截断（原始约 {len(encoded)} 字节），请缩小查询范围，例如减少 page_size 或补充过滤条件。",
-        "data": encoded[:limit],
+        "data": encoded[:limit].decode("utf-8", errors="ignore"),
     }
 
 
@@ -140,8 +145,11 @@ def execute(
         else:
             spec.handler.check_permission(request)
 
-        result = spec.handler(ToolContext(request=request, user=user, args=args,
-                                          conversation_id=conversation_id))
+        context = ToolContext(request=request, user=user, args=args,
+                              conversation_id=conversation_id)
+        # 独立的保存点允许数据库写操作失败后仍记录动作结果和审计。
+        with transaction.atomic() if spec.kind is ToolKind.ACTION else nullcontext():
+            result = spec.handler(context)
         payload = result if isinstance(result, dict) else {"ok": True, "data": result}
         if "ok" not in payload:
             payload["ok"] = True
@@ -173,18 +181,19 @@ def execute(
         }
 
     latency_ms = int((time.monotonic() - started) * 1000)
-    payload = _truncate(payload)
-    summary = _summarize(spec, payload)
-
-    # 合规策略：模型看到的是 llm_payload，界面/审计仍用完整 payload
     from ..compliance import apply_policy
 
-    llm_payload, policy_mode = apply_policy(spec, payload)
+    # 合规策略需要结构化字段，必须在序列化截断之前应用。
+    model_data = {key: value for key, value in payload.items() if key != "ui"}
+    llm_payload, policy_mode = apply_policy(spec, model_data)
+    limit = ai_settings()["MAX_TOOL_RESULT_BYTES"]
+    llm_payload = _truncate(llm_payload, limit)
 
-    # payload["ui"] 是**只给界面看的卡片数据**（可以包含合规上不允许出网的真实值），
-    # 一旦进入模型上下文就等于绕过了合规，所以这里无条件剔除。
-    if isinstance(llm_payload, dict):
-        llm_payload = {key: value for key, value in llm_payload.items() if key != "ui"}
+    display_payload = _truncate(payload, limit)
+    ui = payload.get("ui")
+    if not isinstance(ui, dict) or not ui or _truncate(ui, limit).get("truncated"):
+        ui = build_ui(spec, display_payload)
+    summary = _summarize(spec, display_payload)
 
     log_event(
         log,
@@ -193,7 +202,7 @@ def execute(
         name=spec.name,
         ok=ok,
         latency_ms=latency_ms,
-        truncated=bool(payload.get("truncated")),
+        truncated=bool(llm_payload.get("truncated") or display_payload.get("truncated")),
         data_policy=policy_mode,
     )
 
@@ -201,10 +210,11 @@ def execute(
 
     return ExecutionResult(
         ok=ok,
-        payload=payload,
+        payload=display_payload,
         summary=summary,
         latency_ms=latency_ms,
         llm_payload=llm_payload,
+        ui=ui,
     )
 
 
@@ -213,15 +223,16 @@ def _audit(spec, args, user, conversation_id, ok, latency_ms, payload) -> None:
     try:
         from ..models import ToolAudit
 
-        ToolAudit.objects.create(
-            user=user,
-            conversation_id=conversation_id,
-            tool_name=spec.name,
-            kind=spec.kind.value,
-            args=args,
-            status="success" if ok else "failed",
-            latency_ms=latency_ms,
-            error="" if ok else json.dumps(payload.get("error", {}), ensure_ascii=False)[:2000],
-        )
+        with transaction.atomic():
+            ToolAudit.objects.create(
+                user=user,
+                conversation_id=conversation_id,
+                tool_name=spec.name,
+                kind=spec.kind.value,
+                args=args,
+                status="success" if ok else "failed",
+                latency_ms=latency_ms,
+                error="" if ok else json.dumps(payload.get("error", {}), ensure_ascii=False)[:2000],
+            )
     except Exception:  # pragma: no cover
         logger.warning("写入 AI 工具审计失败", exc_info=True)

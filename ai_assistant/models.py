@@ -1,3 +1,5 @@
+import json
+
 from django.conf import settings
 from django.db import models
 
@@ -59,6 +61,15 @@ class Message(models.Model):
 
     def __str__(self) -> str:
         return f"[{self.role}] {self.content[:30]}"
+
+    @classmethod
+    def record_tool_result(cls, conversation, call_id: str, payload: dict):
+        return cls.objects.create(
+            conversation=conversation,
+            role="tool",
+            tool_call_id=call_id,
+            content=json.dumps(payload, ensure_ascii=False, default=str),
+        )
 
 
 class PendingAction(models.Model):

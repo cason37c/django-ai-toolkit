@@ -18,6 +18,7 @@ urlpatterns = [
     ),
     path("logout/", LogoutView.as_view(next_page="ai_assistant:login"), name="logout"),
     path("chat/", views.ChatView.as_view(), name="chat"),
+    path("actions/<int:pk>/", views.PendingActionDetailView.as_view(), name="action"),
     path("actions/<int:pk>/confirm/", views.ConfirmActionView.as_view(), name="confirm"),
     path("actions/<int:pk>/reject/", views.RejectActionView.as_view(), name="reject"),
     path("capabilities/", views.CapabilityView.as_view(), name="capabilities"),

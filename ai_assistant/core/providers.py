@@ -98,17 +98,6 @@ def build_tools(request, surface: str | None = None) -> list[ToolSpec]:
 
     specs.sort(key=lambda s: (s.module, 0 if s.kind is ToolKind.QUERY else 1, s.name))
 
-    limit = ai_settings()["MAX_TOOLS_PER_TURN"]
-    if len(specs) > limit:
-        logger.warning(
-            "AI 工具数量 %s 超过上限 %s，末尾 %s 个工具不会下发给模型；"
-            "请调大 AI_ASSISTANT['MAX_TOOLS_PER_TURN'] 或收敛暴露范围",
-            len(specs),
-            limit,
-            len(specs) - limit,
-        )
-        specs = specs[:limit]
-
     setattr(request, cache_attr, specs)
     return specs
 

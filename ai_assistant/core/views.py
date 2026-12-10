@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import json
-import logging
 import time
 from datetime import timedelta
 
-from django.db import close_old_connections, transaction
-from django.http import StreamingHttpResponse
+from django.db import close_old_connections
+from django.http import Http404, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
@@ -27,13 +26,13 @@ except ImportError:  # pragma: no cover
     HAS_JWT = False
 
 from . import agent
+from .actions import decide_action
 from ..conf import ai_settings
 from .providers import build_tools, capabilities
 from .log import current_trace, get_logger, log_event, new_trace_id, reset_trace, set_trace
 from ..models import Conversation, PendingAction
 from .registry import group_by_module
 
-logger = logging.getLogger(__name__)
 access_log = get_logger("http")
 stream_log = get_logger("stream")
 
@@ -205,51 +204,35 @@ class PendingActionView(AIViewMixin, APIView):
     approved = True
 
     def post(self, request, pk: int):
-        with transaction.atomic():
-            pending = get_object_or_404(
-                PendingAction.objects.select_for_update(), pk=pk, user=request.user
+        try:
+            decision = decide_action(
+                pk, request.user, approved=self.approved, surface=request.ai_surface
             )
-            if pending.status != "pending":
-                log_event(
-                    access_log,
-                    "action.rejected_state",
-                    level=logging.WARNING,
-                    action_id=pending.pk,
-                    status=pending.status,
-                )
-                return Response(
-                    {"detail": f"该操作状态为 {pending.get_status_display()}，不能重复处理"},
-                    status=status.HTTP_409_CONFLICT,
-                )
-            if pending.is_expired:
-                pending.status = "expired"
-                pending.save(update_fields=["status"])
-                log_event(
-                    access_log,
-                    "action.expired",
-                    level=logging.WARNING,
-                    action_id=pending.pk,
-                )
-                return Response({"detail": "该操作已过期，请重新发起"}, status=status.HTTP_410_GONE)
-            pending.status = "running"          # 抢占，防重复点击
-            pending.save(update_fields=["status"])
+        except PendingAction.DoesNotExist as exc:
+            raise Http404 from exc
 
-        log_event(
-            access_log,
-            "action.decide",
-            action_id=pending.pk,
-            tool=pending.tool_name,
-            approved=self.approved,
-            user=request.user.get_username(),
-        )
-        generator = agent.resume_after_action(
-            pending.conversation,
-            request.user,
-            pending,
-            approved=self.approved,
-            surface=getattr(request, "ai_surface", "admin"),
-        )
+        if decision.expired_now:
+            return Response({"detail": "该操作已过期，请重新发起"},
+                            status=status.HTTP_410_GONE)
+        if decision.payload is None:
+            label = decision.action.get_status_display()
+            return Response({"detail": f"该操作状态为 {label}，不能重复处理"},
+                            status=status.HTTP_409_CONFLICT)
+
+        generator = agent.stream_after_action(decision, request.user)
         return _sse(generator, getattr(request, "trace_id", None))
+
+
+class PendingActionDetailView(AIViewMixin, APIView):
+    def get(self, request, pk: int):
+        action = get_object_or_404(
+            PendingAction, pk=pk, user=request.user, surface=request.ai_surface
+        )
+        return Response({
+            "action_id": action.pk,
+            "status": "expired" if action.status == "pending" and action.is_expired else action.status,
+            "executed_at": action.executed_at,
+        })
 
 
 class ConfirmActionView(PendingActionView):

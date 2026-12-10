@@ -20,7 +20,8 @@ def check_ai_tools_registered(app_configs, **kwargs):
         if module is None or not module_name.endswith(".ai_tools"):
             continue
         for attr_name, obj in vars(module).items():
-            if not hasattr(obj, "__ai_tool__"):
+            meta = getattr(obj, "__ai_tool__", None)
+            if meta is None or not getattr(meta, "enabled", True):
                 continue
             if getattr(obj, "__ai_registered__", False):
                 continue

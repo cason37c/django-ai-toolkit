@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "django-ai-toolkit"
-version = "0.2.0"
+version = "0.2.1"
 description = "通用 Django AI 助手：把项目能力变成 LLM 可调用的工具，自带确认流、生成式 UI 与全链路日志"
 readme = "README.md"
 requires-python = ">=3.10"

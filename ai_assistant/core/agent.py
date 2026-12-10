@@ -13,16 +13,16 @@ from typing import Generator
 from django.utils import timezone
 
 from ..conf import ai_settings
+from .actions import ActionDecision, decide_action
 from .executor import build_request, execute
 from .scope import is_in_scope, off_topic_reply
 from .scope_observe import record as record_scope
 from .providers import build_tools, capabilities
-from .discovery import drain_activated, set_pool
+from .discovery import META_TOOL_NAMES, drain_activated, set_pool
 from .llm import LLMError, LLMNotConfigured, stream_chat
 from .log import current_trace, get_logger, log_event
 from ..models import Conversation, Message, PendingAction
 from .registry import group_by_module, render_catalog_text
-from .ui import build_ui
 
 logger = logging.getLogger(__name__)
 log = get_logger("agent")
@@ -282,87 +282,31 @@ def resume_after_action(
     note: str = "",
     surface: str | None = None,
 ) -> Generator[dict, None, None]:
-    """用户点了确认/取消之后，把结果喂回模型继续这一轮。
-
-    surface 不传时沿用动作创建时记录的面——否则业务面发起的动作会在恢复时
-    被当成后台面，非 staff 用户拿到空工具列表而失败。
-    """
-    surface = surface or getattr(pending, "surface", None) or "admin"
-    spec = next(
-        (s for s in build_tools(build_request(user), surface) if s.name == pending.tool_name),
-        None,
+    """供直接调用方确认动作并继续对话。"""
+    decision = decide_action(
+        pending.pk, user, approved=approved, surface=surface or pending.surface
     )
+    yield from stream_after_action(decision, user)
 
-    if not approved:
-        payload = {
-            "ok": False,
-            "error": {"code": "user_rejected", "message": "用户取消了这次操作，没有执行。"},
-        }
-        pending.status = "rejected"
-        pending.save(update_fields=["status"])
-    elif spec is None:
-        payload = {
-            "ok": False,
-            "error": {"code": "tool_unavailable", "message": "该操作当前不可用（可能权限已变更）。"},
-        }
-        pending.status = "failed"
-        pending.error = "tool_unavailable"
-        pending.save(update_fields=["status", "error"])
-    else:
-        result = execute(spec, dict(pending.args), user, conversation_id=conversation.id)
-        payload = result.llm_payload or result.payload
-        pending.status = "executed" if result.ok else "failed"
-        pending.result = result.payload
-        pending.error = "" if result.ok else json.dumps(
-            result.payload.get("error", {}), ensure_ascii=False
-        )
-        pending.executed_at = timezone.now()
-        pending.save(update_fields=["status", "result", "error", "executed_at"])
 
-    _append_tool_message(conversation, pending.tool_call_id, payload)
-
-    for deferred in pending.deferred_calls or []:
-        _append_tool_message(
-            conversation,
-            deferred.get("id", ""),
-            {
-                "ok": False,
-                "error": {
-                    "code": "not_executed",
-                    "message": "上一步需要用户确认，本次调用已跳过。如仍需要请重新发起。",
-                },
-            },
-        )
-
-    # 卡片给授权用户看，应该用完整数据；只有喂给模型的才是过滤后的
-    try:
-        display_payload = result.payload
-    except NameError:  # 用户拒绝时没有执行结果
-        display_payload = payload
-    ui = build_ui(spec, display_payload) if spec is not None else None
+def stream_after_action(decision: ActionDecision, user) -> Generator[dict, None, None]:
+    if decision.payload is None:
+        return
+    action = decision.action
     yield ev(
         "action_result",
         {
-            "action_id": pending.id,
-            "call_id": pending.tool_call_id,
-            "ok": bool(payload.get("ok")),
-            "payload": payload,
-            "ui": ui,
+            "action_id": action.id,
+            "call_id": action.tool_call_id,
+            "ok": bool(decision.payload.get("ok")),
+            "payload": decision.payload,
+            "ui": decision.ui,
         },
     )
-    log_event(
-        log,
-        "action.resumed",
-        action_id=pending.id,
-        tool=pending.tool_name,
-        approved=approved,
-        ok=bool(payload.get("ok")),
-        status=pending.status,
-    )
-    yield from _run_loop(conversation, user, surface)
-
-
-META_TOOLS = {"list_tools", "find_tools", "describe_tool"}
+    log_event(log, "action.resumed", action_id=action.id, tool=action.tool_name,
+              approved=action.status != "rejected", ok=bool(decision.payload.get("ok")),
+              status=action.status)
+    yield from _run_loop(action.conversation, user, action.surface)
 
 
 def _run_loop(conversation: Conversation, user, surface: str = "admin") -> Generator[dict, None, None]:
@@ -370,22 +314,31 @@ def _run_loop(conversation: Conversation, user, surface: str = "admin") -> Gener
     all_specs = build_tools(request, surface)
     all_by_name = {s.name: s for s in all_specs}
 
-    # 工具发现开启时，先只给元工具 + 配置的核心工具，其余按需 describe
-    discovery = ai_settings()["TOOL_DISCOVERY"]
+    config = ai_settings()
+    discovery = config["TOOL_DISCOVERY"]
     discovery_on = bool(discovery["ENABLED"])
+    limit = max(0, config["MAX_TOOLS_PER_TURN"])
+    meta_specs = []
     if discovery_on:
-        keep = META_TOOLS | set(discovery["CORE"])
-        specs = [s for s in all_specs if s.name in keep]
+        # 预算很小时优先保留 describe_tool，让模型仍可加载已知工具。
+        meta_specs = [spec for spec in all_specs if spec.name in META_TOOL_NAMES]
+        meta_specs.sort(key=lambda spec: spec.name != "describe_tool")
+        core_names = set(discovery["CORE"]) - META_TOOL_NAMES
+        candidates = meta_specs + [spec for spec in all_specs if spec.name in core_names]
     else:
-        specs = list(all_specs)
+        candidates = all_specs
 
-    specs_by_name = {s.name: s for s in specs}
-    tool_payload = [s.to_openai() for s in specs]
+    initial_specs = candidates[:limit]
+    if len(candidates) > limit:
+        log_event(log, "tool.budget_limited", level=logging.WARNING,
+                  available=len(candidates), limit=limit)
+    specs = initial_specs
+    active_tools = {}
     system_prompt = build_system_prompt(user, specs, conversation.page_context, surface)
     # 每轮都把工具池刷新一遍，元工具（list/find/describe）始终可用
     set_pool(all_specs)
 
-    max_steps = ai_settings()["MAX_STEPS"]
+    max_steps = config["MAX_STEPS"]
     log_event(
         log,
         "loop.start",
@@ -396,6 +349,8 @@ def _run_loop(conversation: Conversation, user, surface: str = "admin") -> Gener
     )
 
     for step in range(max_steps):
+        specs_by_name = {spec.name: spec for spec in specs}
+        tool_payload = [spec.to_openai() for spec in specs]
         messages = build_messages(conversation, system_prompt)
         log_event(log, "loop.step", step=step + 1, messages=len(messages))
         try:
@@ -439,12 +394,18 @@ def _run_loop(conversation: Conversation, user, surface: str = "admin") -> Gener
             conversation, user, assistant_message, tool_calls, specs_by_name, surface=surface
         )
         if discovery_on:
-            for name in drain_activated():
-                spec = all_by_name.get(name)
-                if spec is not None and name not in specs_by_name:
-                    specs_by_name[name] = spec
-                    tool_payload.append(spec.to_openai())
-                    log_event(log, "tool.activated", name=name)
+            activated = drain_activated()
+            for name in activated:
+                if name not in all_by_name or name in META_TOOL_NAMES:
+                    continue
+                active_tools.pop(name, None)
+                active_tools[name] = all_by_name[name]
+                log_event(log, "tool.activated", name=name)
+            if active_tools:
+                reserved = meta_specs[:max(0, limit - 1)]
+                # 优先给最近被 describe 的工具留位置，再用初始工具填充。
+                candidates = [*reserved, *reversed(active_tools.values()), *initial_specs]
+                specs = list(dict.fromkeys(candidates))[:limit]
         if paused:
             log_event(log, "turn.paused", conversation_id=conversation.id, step=step + 1)
             return
@@ -550,7 +511,7 @@ def _handle_tool_calls(
                 + timedelta(seconds=ai_settings()["PENDING_ACTION_TTL"]),
             )
             for rid, payload in results:
-                _append_tool_message(conversation, rid, payload)
+                Message.record_tool_result(conversation, rid, payload)
             pending_payload = {
                 "action_id": pending.id,
                 "call_id": call_id,
@@ -573,8 +534,7 @@ def _handle_tool_calls(
             break
 
         result = execute(spec, args, user, conversation_id=conversation.id)
-        # 合规：模型只看 llm_payload，界面卡片用完整 payload
-        results.append((call_id, result.llm_payload or result.payload))
+        results.append((call_id, result.llm_payload))
         log_event(
             log,
             "tool.result",
@@ -592,8 +552,7 @@ def _handle_tool_calls(
                 "ok": result.ok,
                 "summary": result.summary,
                 "latency_ms": result.latency_ms,
-                "ui": (result.payload.get("ui") if isinstance(result.payload, dict) else None)
-                or build_ui(spec, result.payload),
+                "ui": result.ui,
             },
         )
 
@@ -602,17 +561,8 @@ def _handle_tool_calls(
         return True
 
     for call_id, payload in results:
-        _append_tool_message(conversation, call_id, payload)
+        Message.record_tool_result(conversation, call_id, payload)
     return False
-
-
-def _append_tool_message(conversation: Conversation, call_id: str, payload: dict) -> Message:
-    return Message.objects.create(
-        conversation=conversation,
-        role="tool",
-        tool_call_id=call_id,
-        content=json.dumps(payload, ensure_ascii=False, default=str),
-    )
 
 
 def _chunks(text: str, size: int = 60):
