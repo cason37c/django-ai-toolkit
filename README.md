@@ -504,7 +504,7 @@ cd frontend && npm install && npm run smoke && npm run smoke:spa
 | 快速开始 | [quickstart.md](docs/quickstart.md) | [quickstart.en.md](docs/quickstart.en.md) | 装包、配置、写第一个工具 |
 | 架构说明 | [architecture.md](docs/architecture.md) | [architecture.en.md](docs/architecture.en.md) | 设计决策、分层、取舍 |
 | 能力规范 | [ai-capability-model.md](docs/ai-capability-model.md) | [ai-capability-model.en.md](docs/ai-capability-model.en.md) | 新增能力的标准写法 |
-| 后台页面 | [admin-pages.md](docs/admin-pages.md) | — | 每页干什么 |
+| 后台页面 | [admin-pages.md](docs/admin-pages.md) | [admin-pages.en.md](docs/admin-pages.en.md) | 每页干什么 |
 | 更新日志 | [CHANGELOG.md](CHANGELOG.md) | — | 版本变更 |
 
 英文 README：[README.en.md](README.en.md)。

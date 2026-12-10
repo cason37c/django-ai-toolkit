@@ -192,7 +192,7 @@ python manage.py eval_ai                       # 13-question benchmark
 | Quickstart | [quickstart.md](docs/quickstart.md) | [quickstart.en.md](docs/quickstart.en.md) | install, configure, first tool |
 | Architecture | [architecture.md](docs/architecture.md) | [architecture.en.md](docs/architecture.en.md) | decisions, layers, trade-offs |
 | Capability model | [ai-capability-model.md](docs/ai-capability-model.md) | [ai-capability-model.en.md](docs/ai-capability-model.en.md) | how to add capabilities |
-| Admin pages | [admin-pages.md](docs/admin-pages.md) | — | what each page does |
+| Admin pages | [admin-pages.md](docs/admin-pages.md) | [admin-pages.en.md](docs/admin-pages.en.md) | what each page does |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) | — | release notes |
 
 Chinese README: [README.md](README.md).
