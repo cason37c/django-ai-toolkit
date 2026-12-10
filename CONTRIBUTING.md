@@ -8,7 +8,7 @@
 
 ```bash
 git clone https://github.com/cason37c/django-ai-toolkit.git
-cd ai-admin-assistant
+cd django-ai-toolkit
 
 python -m venv .venv
 # Windows
@@ -18,21 +18,23 @@ source .venv/bin/activate
 
 pip install -e ".[dev]"
 python manage.py migrate
-python manage.py seed_assets --with-demo    # 演示账号与资产数据
+python manage.py createsuperuser
+python manage.py seed_assets
+python manage.py setup_roles --with-demo
 python manage.py runserver 8010
 ```
 
 打开：
 
-- 后台 `http://127.0.0.1:8010/admin/`（`admin` / `admin123456`）
+- 后台 `http://127.0.0.1:8010/admin/`，使用刚创建的超级管理员账号
 - 业务端 `http://127.0.0.1:8010/app/`（`netviewer` / `Net@123456`）
 
 模型配置：后台「AI 助手 → 模型配置」，或用环境变量：
 
 ```bash
-export AI_ASSISTANT_LLM_BASE_URL=https://api.deepseek.com/v1
-export AI_ASSISTANT_LLM_MODEL=deepseek-chat
-export AI_ASSISTANT_LLM_API_KEY=sk-xxx
+export AI_LLM_BASE_URL=https://api.deepseek.com/v1
+export AI_LLM_MODEL=deepseek-chat
+export AI_LLM_API_KEY=sk-xxx
 ```
 
 ---
@@ -68,7 +70,7 @@ npm run build
 |---|---|
 | `ai_assistant/` | 框架本体，会被打包发布 |
 | `assets/` | 示例业务，不是框架的一部分 |
-| `testapp/` | 框架自测用的最小业务，不发布 |
+| `testapp/` | 工具注册、权限与数据策略测试用例 |
 | `console/` `webapp/` | 示例项目的后台定制与 SPA 外壳 |
 | `docs/` | 架构、能力规范、页面清单、快速开始 |
 

@@ -11,54 +11,12 @@
 - 模型：任意 OpenAI 兼容端点（DeepSeek / OpenAI / 通义 / vLLM / Ollama）
 - 前端：Vue 3，产物已构建好，后台自动注入、业务 SPA 直接 import
 
-> **第一次接触？** 直接看 [快速开始](docs/quickstart.md)：装包、配置、写第一个工具。
-> 想参与开发见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-## 这个仓库里有什么
-
-| 目录 | 是什么 | 会打包发布吗 |
-|---|---|---|
-| `ai_assistant/` | **框架本体** | 会（`django-ai-toolkit`） |
-| `assets/` | 示例业务（IP 资产管理） | 不会 |
-| `console/` `webapp/` | 示例项目的后台定制与 SPA 外壳 | 不会 |
-| `testapp/` | 框架自测用的最小业务 app | 不会 |
-| `examples/minimal/` | 最小可运行示例（只用主包） | 不会 |
-| `docs/` `evals/` | 文档与评测题库 | 不会 |
-| `frontend/` | 面板与 SPA 前端源码 | 产物随包发布 |
-
-只想用框架：按快速开始从 GitHub 安装（尚未发布 PyPI），然后接入；
-想跑完整演示：按下面「本地运行」启动示例项目。
-
-> 文档清单（中英对照）见 [文档](#文档)。
-
-## 两种使用面（surface）
-
-| surface | 谁用 | 工具从哪来 | 鉴权 |
-|---|---|---|---|
-| `admin` | 后台管理员（`is_staff`） | `admin.site` 自动推导 + `register_tool(..., surface=("app","admin"))` | Admin session → `/bootstrap/` 换 JWT |
-| `app` | 业务端普通用户 | `register_tool()` 显式注册，`surface` 含 `app` | 你自己的 JWT，不走 bootstrap |
-
-请求头 `X-AI-Surface` 指定，缺省 `admin`。
-
-工具可见性是**代码级过滤**，不靠提示词：
-
-- 业务端**永远拿不到** `auth_*`（用户/权限）工具——这是硬隔离
-- 后台端可以用**所有**工具：既管用户，也能查/改业务数据（超级管理员本来就该有全权）
-- 具体某个工具给谁，由注册时的 `surface` 决定；写操作另有权限位和确认卡片把关
-
-想看当前项目实际暴露了什么，别数文档，直接跑：
-
-```bash
-python manage.py ai_tools --surface admin   # 后台面
-python manage.py ai_tools --surface app     # 业务面
-```
-
-数量会随工具增减变化，文档不写死。
+[快速开始](docs/quickstart.md) · [运行仓库示例](CONTRIBUTING.md#环境准备) · [文档](#文档)
 
 ## 接入一个新项目
 
 ```bash
-pip install -e /path/to/ai-admin-assistant        # 或把 ai_assistant/ 拷进项目
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1"
 ```
 
 ```python
@@ -89,6 +47,30 @@ python manage.py runserver
 业务端通过 `surface=app` 调 `/api/ai/chat/` 即可。
 
 配置也可以走 `.env`（项目根目录），真实环境变量优先级更高。
+
+## 两种使用面（surface）
+
+| surface | 谁用 | 工具从哪来 | 鉴权 |
+|---|---|---|---|
+| `admin` | 后台管理员（`is_staff`） | `admin.site` 自动推导 + `register_tool(..., surface=("app","admin"))` | Admin session → `/bootstrap/` 换 JWT |
+| `app` | 业务端普通用户 | `register_tool()` 显式注册，`surface` 含 `app` | 你自己的 JWT，不走 bootstrap |
+
+请求头 `X-AI-Surface` 指定，缺省 `admin`。
+
+工具可见性是**代码级过滤**，不靠提示词：
+
+- 业务端**永远拿不到** `auth_*`（用户/权限）工具——这是硬隔离
+- 后台端可以用**所有**工具：既管用户，也能查/改业务数据（超级管理员本来就该有全权）
+- 具体某个工具给谁，由注册时的 `surface` 决定；写操作另有权限位和确认卡片把关
+
+想看当前项目实际暴露了什么，别数文档，直接跑：
+
+```bash
+python manage.py ai_tools --surface admin   # 后台面
+python manage.py ai_tools --surface app     # 业务面
+```
+
+数量会随工具增减变化，文档不写死。
 
 ## 工具从哪来
 

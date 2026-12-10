@@ -9,7 +9,7 @@
 - Models: any OpenAI-compatible endpoint (DeepSeek / OpenAI / Qwen / vLLM / Ollama).
 - Frontend: prebuilt Vue panel; auto-injected into admin, one template tag for your own pages.
 
-**New here?** Start with [Quickstart](docs/quickstart.en.md).
+[Quickstart](docs/quickstart.en.md) · [Contributing and demo setup](CONTRIBUTING.md) · [Docs](#docs)
 
 ---
 
@@ -49,13 +49,13 @@ python manage.py ai_tools --surface app
 ## Install (not on PyPI yet)
 
 ```bash
-pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.0"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1"
 ```
 
 With JWT for business pages:
 
 ```bash
-pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.0#egg=django-ai-toolkit[api]"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1#egg=django-ai-toolkit[api]"
 ```
 
 Local development:
