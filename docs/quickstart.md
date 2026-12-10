@@ -1,5 +1,7 @@
 # 快速开始
 
+中文 · [English](quickstart.en.md)
+
 给"想在自己项目里用这个框架"的开发者。示例项目怎么跑见
 [README](../README.md)，设计思路见 [architecture.md](architecture.md)。
 

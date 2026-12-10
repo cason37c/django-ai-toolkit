@@ -1,5 +1,7 @@
 # Django AI 助手（ai_assistant）
 
+中文 · [English](README.en.md)
+
 ![CI](https://github.com/cason37c/django-ai-toolkit/actions/workflows/ci.yml/badge.svg)
 
 把任意 Django 项目变成"AI 能查、能操作"的系统：工具从项目里**自动推导**，写操作走
@@ -66,7 +68,7 @@ pip install -e /path/to/ai-admin-assistant        # 或把 ai_assistant/ 拷进�
 INSTALLED_APPS += ["ai_assistant"]
 
 MIDDLEWARE += [
-    "ai_assistant.core.middleware.AITraceMiddleware",          # 日志/链路，必需
+    "ai_assistant.core.middleware.TraceMiddleware",           # 日志/链路，必需
     "ai_assistant.contrib.admin.panel.AdminPanelMiddleware",   # 后台面板，可选
 ]
 
