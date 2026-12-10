@@ -7,21 +7,32 @@
 
 ## 1. 安装
 
-```bash
-pip install django-ai-toolkit
-```
-
-DRF 会随主包一起装上。需要业务端用 JWT 登录时再加：
+> 还没发布到 PyPI，目前从 GitHub 安装。
 
 ```bash
-pip install "django-ai-toolkit[api]"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.0"
 ```
 
-需要后台主题（django-unfold）再加：
+DRF 会随主包一起装上。业务端用 JWT 登录（`{% ai_panel %}` 默认需要）再加：
 
 ```bash
-pip install "django-ai-toolkit[theme]"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.0#egg=django-ai-toolkit[api]"
 ```
+
+需要后台主题（django-unfold）：
+
+```bash
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.0#egg=django-ai-toolkit[theme]"
+```
+
+本地开发（改框架代码即时生效）：
+
+```bash
+git clone https://github.com/cason37c/django-ai-toolkit.git
+pip install -e "./django-ai-toolkit[dev]"
+```
+
+> PyPI 发布后，以上都可简化为 `pip install django-ai-toolkit`。
 
 ---
 

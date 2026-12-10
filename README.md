@@ -24,7 +24,7 @@
 | `docs/` `evals/` | 文档与评测题库 | 不会 |
 | `frontend/` | 面板与 SPA 前端源码 | 产物随包发布 |
 
-只想用框架：`pip install django-ai-toolkit`，按快速开始接入；
+只想用框架：按快速开始从 GitHub 安装（尚未发布 PyPI），然后接入；
 想跑完整演示：按下面「本地运行」启动示例项目。
 
 ## 两种使用面（surface）
