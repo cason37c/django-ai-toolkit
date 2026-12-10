@@ -1,0 +1,56 @@
+{% load i18n %}<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'zh-hans' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #f5f7fa; color: #0f172a;
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .card {
+    width: 340px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+    padding: 26px 24px; box-shadow: 0 20px 40px -24px rgba(15, 23, 42, .35);
+  }
+  h1 { font-size: 16px; margin: 0 0 4px; font-weight: 600; }
+  .sub { color: #64748b; font-size: 12.5px; margin-bottom: 18px; }
+  label { display: block; font-size: 12.5px; color: #475569; margin: 12px 0 6px; }
+  input {
+    width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px;
+    font: inherit; background: #fff; color: inherit;
+  }
+  input:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: transparent; }
+  button {
+    width: 100%; margin-top: 18px; padding: 10px; border: 0; border-radius: 8px;
+    background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button:hover { background: #1d4ed8; }
+  .error {
+    background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+    font-size: 12.5px; padding: 8px 10px; border-radius: 8px; margin-bottom: 6px;
+  }
+</style>
+</head>
+<body>
+  <form class="card" method="post" action="{{ request.path }}">
+    {% csrf_token %}
+    <h1>登录</h1>
+    <div class="sub">登录后即可使用 AI 助手</div>
+
+    {% if form.errors %}
+      <div class="error">用户名或密码不正确</div>
+    {% endif %}
+
+    <label for="id_username">用户名</label>
+    <input id="id_username" name="username" autocomplete="username" autofocus required>
+    <label for="id_password">密码</label>
+    <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">登录</button>
+  </form>
+</body>
+</html>

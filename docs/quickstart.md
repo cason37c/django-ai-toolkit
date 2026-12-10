@@ -134,6 +134,46 @@ def order_create(user, sku: str, qty: int):
 
 ---
 
+## 接进业务页面（三步）
+
+### 1. 路由
+
+```python
+path("", include("ai_assistant.auth_urls")),          # 登录 / 退出（可选）
+path("api/ai/", include("ai_assistant.core.urls")),   # 对话、能力、确认
+```
+
+### 2. 设置
+
+```python
+LOGIN_URL = "/login/"
+```
+
+### 3. 页面里加一行
+
+```django
+{% load ai_panel %}
+...
+{% ai_panel surface="app" title="订单助手" summary="正在看订单列表" %}
+```
+
+这一行会渲染挂载点、样式、配置脚本，业务端默认用 `/api/ai/bootstrap-app/`
+把登录态换成 JWT（只要求登录 + `use_assistant`，不要求 staff）。
+
+不需要自己写 login.html、bootstrap 视图、`__AI_ASSISTANT_CONFIG__`。
+
+### 可选参数
+
+| 参数 | 说明 |
+|---|---|
+| `surface` | `"app"`（业务）或 `"admin"`（后台） |
+| `title` | 面板标题 |
+| `summary` | 会随消息发给模型，帮助它理解当前页面 |
+| `bootstrap_url` | 自定义换 token 的地址 |
+| `extra` | 附加到 pageContext 的 dict |
+
+---
+
 ## 5. 让业务用户能用
 
 ```bash

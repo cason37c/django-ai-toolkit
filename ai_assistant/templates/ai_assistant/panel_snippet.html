@@ -1,0 +1,5 @@
+{% comment %}AI 助手面板挂载点：由 {% templatetag openblock %} ai_panel {% templatetag closeblock %} 渲染。{% endcomment %}
+<div id="ai-admin-root"></div>
+<link rel="stylesheet" href="{{ style_url }}">
+<script>window.__AI_ASSISTANT_CONFIG__={% autoescape off %}{{ config }}{% endautoescape %};</script>
+<script type="module" src="{{ bundle_url }}"></script>

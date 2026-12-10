@@ -1580,3 +1580,46 @@ class MaskedFieldGuidanceTests(TestCase):
         prompt = build_system_prompt(user, specs, {}, "app")
         self.assertIn("界面卡片", prompt)
         self.assertIn("我查不到", prompt)
+
+
+class BusinessBootstrapTests(TestCase):
+    """业务面 bootstrap：只要登录 + use_assistant，不要求 staff。"""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Permission
+
+        User = get_user_model()
+        self.user = User.objects.create_user("biz_user", "", "pwd-123456")
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="ai_assistant", codename="use_assistant"
+            )
+        )
+
+    def test_logged_in_user_with_permission_gets_token(self):
+        self.client.force_login(self.user)
+        response = self.client.post("/api/ai/bootstrap-app/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.json())
+        self.assertFalse(self.user.is_staff, "业务用户不应要求 staff")
+
+    def test_without_permission_is_forbidden(self):
+        from django.contrib.auth import get_user_model
+
+        from django.contrib.auth.models import Permission
+
+        user = get_user_model().objects.create_user("no_perm", "", "pwd-123456")
+        # 框架默认会给新用户授予 use_assistant，这里显式收回
+        user.user_permissions.remove(
+            Permission.objects.get(
+                content_type__app_label="ai_assistant", codename="use_assistant"
+            )
+        )
+        self.client.force_login(user)
+        response = self.client.post("/api/ai/bootstrap-app/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_redirects_to_login(self):
+        response = self.client.post("/api/ai/bootstrap-app/")
+        self.assertEqual(response.status_code, 302)
