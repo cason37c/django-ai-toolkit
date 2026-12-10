@@ -1563,3 +1563,20 @@ class UiChannelTests(TestCase):
 
         self.assertIn("ui", result.payload, "界面侧应保留卡片")
         self.assertNotIn("ui", result.llm_payload, "模型侧不能拿到卡片数据")
+
+
+class MaskedFieldGuidanceTests(TestCase):
+    """提示词要教模型：脱敏字段引导用户看卡片，而不是说“查不到”。"""
+
+    def test_prompt_mentions_card(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.core.agent import build_system_prompt
+        from ai_assistant.core.executor import build_request
+        from ai_assistant.core.providers import build_tools
+
+        user = get_user_model().objects.create_superuser("u_prompt", "", "pwd-123456")
+        specs = build_tools(build_request(user), "app")
+        prompt = build_system_prompt(user, specs, {}, "app")
+        self.assertIn("界面卡片", prompt)
+        self.assertIn("我查不到", prompt)
