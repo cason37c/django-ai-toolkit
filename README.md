@@ -34,6 +34,7 @@
 > 新增能力的标准写法见 [docs/ai-capability-model.md](docs/ai-capability-model.md)；
 > 后台每个页面是干什么的见 [docs/admin-pages.md](docs/admin-pages.md)；
 > 整体设计思路与架构见 [docs/architecture.md](docs/architecture.md)。
+> 英文版：[README.en.md](README.en.md) · [Quickstart](docs/quickstart.en.md) · [Architecture](docs/architecture.en.md) · [Capability model](docs/ai-capability-model.en.md)。
 
 | surface | 谁用 | 工具从哪来 | 鉴权 |
 |---|---|---|---|

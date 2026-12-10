@@ -1,5 +1,7 @@
 # AI 能力规范
 
+中文 · [English](ai-capability-model.en.md)
+
 本文是项目里"新增一个 AI 能力"的唯一标准。所有能力最终都变成工具，
 由**面（surface）**决定谁能用。
 

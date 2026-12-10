@@ -190,12 +190,14 @@ python manage.py eval_ai                       # 13-question benchmark
 | Doc | Language | Content |
 |---|---|---|
 | [docs/quickstart.en.md](docs/quickstart.en.md) | EN | zero to first tool |
-| [docs/quickstart.md](docs/quickstart.md) | 中文 | zero to first tool |
-| [docs/architecture.md](docs/architecture.md) | 中文 | design decisions, layers, trade-offs |
-| [docs/ai-capability-model.md](docs/ai-capability-model.md) | 中文 | how to add capabilities correctly |
+| [docs/architecture.en.md](docs/architecture.en.md) | EN | design decisions, layers, trade-offs |
+| [docs/ai-capability-model.en.md](docs/ai-capability-model.en.md) | EN | how to add capabilities correctly |
+| [docs/quickstart.md](docs/quickstart.md) | 中文 | quickstart |
+| [docs/architecture.md](docs/architecture.md) | 中文 | architecture |
+| [docs/ai-capability-model.md](docs/ai-capability-model.md) | 中文 | capability model |
 | [CHANGELOG.md](CHANGELOG.md) | 中文 | release notes |
 
-English versions of the reference docs are in progress.
+`admin-pages.md` and `CHANGELOG.md` are Chinese only for now.
 
 ---
 
