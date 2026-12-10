@@ -76,6 +76,7 @@ def register_tool(
     confirm: bool | None = None,
     check: Callable | None = None,
     view: str = "",
+    labels: dict[str, str] | None = None,
     data_target: str = "",
     model=None,
 ) -> ToolSpec:
@@ -101,6 +102,7 @@ def register_tool(
         confirm=should_confirm(ToolKind(kind), RiskLevel(risk), confirm),
         source="custom",
         view=view,
+        labels=labels or {},
         surface=frozenset(surface),
         check=check,
         data_target=data_target,

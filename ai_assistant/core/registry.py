@@ -21,6 +21,7 @@ class ToolSpec:
     confirm: bool = False          # 执行前是否需要用户确认
     source: str = "admin"          # admin | custom
     view: str = ""                 # 前端渲染类型，见 ui.py
+    labels: dict[str, str] = field(default_factory=dict)  # 字段中文名，用于自动卡片
     model: Any = None              # 关联模型，用于生成展示数据
     surface: frozenset[str] = frozenset({"admin"})  # 可见范围：admin / app
     check: Any = None              # 权限判定 callable(request) -> bool

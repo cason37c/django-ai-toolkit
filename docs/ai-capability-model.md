@@ -238,3 +238,34 @@ def credential_list(ctx):
 
 > 注意：不要让 `ui` 里的内容出现在 `data` 里，否则合规会照常脱敏——
 > 这正是「卡片看得到、模型看不到」的关键。
+
+---
+
+## 自动卡片：view="auto"
+
+自定义工具不用手写 `ui` 也能出卡片：
+
+```python
+@ai_tool(
+    surface=("app",),
+    title="服务清单",
+    view="auto",
+    labels={"name": "服务", "replicas": "实例数", "status": "状态"},
+    serializer=ServiceQuerySerializer,
+)
+def service_list(user, env: str = ""):
+    return {"ok": True, "data": [{"name": "order-service", "replicas": 4}]}
+```
+
+规则：
+
+| 返回的 `data` | 卡片 |
+|---|---|
+| list[dict] | 表格（列取自第一行的键） |
+| dict | 详情（键值对） |
+| 其它 | 不渲染 |
+
+列名优先用 `labels`，其次用序列化器字段的 `label`，最后回退字段名。
+
+> **注意**：自动卡片的数据来自 `payload["data"]`，会经过合规策略。
+> 想让某个字段「界面可见、模型脱敏」，用工具自带的 `ui` 字段（见上一节）。

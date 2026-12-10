@@ -72,6 +72,7 @@ def ai_tool(
     check: Any = None,
     data_target: str = "",
     view: str = "",
+    labels: dict[str, str] | None = None,
     confirm: bool | None = None,
     name: str | None = None,
     enabled: bool = True,
@@ -95,6 +96,7 @@ def ai_tool(
                 check=check,
                 data_target=data_target,
                 view=view,
+                labels=labels or {},
                 serializer=serializer,
                 parameters=parameters,
             )
@@ -197,6 +199,7 @@ def _register_as_tool(
     check,
     data_target,
     view,
+    labels,
     serializer,
     parameters,
 ):
@@ -245,6 +248,7 @@ def _register_as_tool(
         check=check,
         data_target=data_target,
         view=view,
+        labels=labels or {},
         parameters=parameters,
         handler=handler,
     )

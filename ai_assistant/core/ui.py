@@ -21,6 +21,8 @@ from django.utils import timezone as dj_timezone
 from .schema import is_sensitive
 
 VIEW_TABLE = "entity.table"
+# 自定义工具用：按数据形状自动生成表格 / 详情
+VIEW_AUTO = "auto"
 VIEW_DETAIL = "entity.detail"
 VIEW_DIFF = "entity.diff"
 VIEW_CREATED = "entity.created"
@@ -93,8 +95,12 @@ def _admin_url(model, view: str, pk: Any = None) -> str:
 def build_ui(spec, payload: dict) -> dict | None:
     if not spec.view or not payload.get("ok"):
         return None
-    model = spec.model
     data = payload.get("data") or {}
+
+    if spec.view == VIEW_AUTO:
+        return _auto(spec, data)
+
+    model = spec.model
     if not isinstance(data, dict):
         return None
 
@@ -211,3 +217,51 @@ def _action(spec, data: dict) -> dict:
             "affected": data.get("affected"),
         },
     }
+
+
+# ---------------------------------------------------------------------------
+def _labels(spec) -> dict:
+    """从参数 schema 取字段中文名（序列化器的 label 会变成 title）。"""
+    properties = (spec.parameters or {}).get("properties") or {}
+    labels = dict(getattr(spec, "labels", None) or {})
+    for key, value in properties.items():
+        labels.setdefault(key, value.get("title") or key)
+    return labels
+
+
+def _auto(spec, data):
+    """没有 Django model 的自定义工具：按数据形状生成卡片。
+
+    注意：卡片数据来自 payload["data"]，会经过合规策略。
+    敏感字段想“界面可见、模型脱敏”，请让工具直接返回 `ui` 字段。
+    """
+    labels = _labels(spec)
+
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        keys = list(data[0].keys())
+        return {
+            "type": VIEW_TABLE,
+            "props": {
+                "title": spec.title,
+                "count": len(data),
+                "columns": [{"key": key, "label": labels.get(key, key)} for key in keys],
+                "rows": [
+                    {
+                        "id": index,
+                        "title": str(row.get(keys[0], index)),
+                        "cells": {key: _display(row.get(key)) for key in keys},
+                    }
+                    for index, row in enumerate(data, start=1)
+                ],
+            },
+        }
+
+    if isinstance(data, dict) and data:
+        fields = [
+            {"key": key, "label": labels.get(key, key), "value": _display(value)}
+            for key, value in data.items()
+            if not str(key).startswith("_")
+        ]
+        return {"type": VIEW_DETAIL, "props": {"title": spec.title, "fields": fields}}
+
+    return None

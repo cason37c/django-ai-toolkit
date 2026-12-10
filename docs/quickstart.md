@@ -177,6 +177,14 @@ LOGIN_URL = "/login/"
 ## 5. 让业务用户能用
 
 ```bash
+python manage.py setup_ai_assistant            # 建「AI 使用者」组
+python manage.py setup_ai_assistant --grant alice,bob   # 顺便授权
+```
+
+也可以手动给用户勾权限：后台 → 用户 → 「AI 助手」区块。
+
+
+```bash
 # 给某个用户（或用户组）开权限
 python manage.py shell -c "
 from django.contrib.auth.models import User, Permission
