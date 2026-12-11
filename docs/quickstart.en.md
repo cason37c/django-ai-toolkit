@@ -184,6 +184,8 @@ to exchange the session for a JWT (requires login + `use_assistant`, not staff).
 | `summary` | sent with every message; helps the model understand the page |
 | `bootstrap_url` | custom token endpoint |
 | `extra` | extra keys for `pageContext` |
+| `suggestions` | questions shown in the empty state (strings or `{label, question}`) |
+| `empty_title` | empty-state title describing what you can ask here |
 
 ---
 

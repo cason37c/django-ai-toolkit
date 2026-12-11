@@ -184,6 +184,8 @@ LOGIN_URL = "/login/"
 | `summary` | 会随消息发给模型，帮助它理解当前页面 |
 | `bootstrap_url` | 自定义换 token 的地址 |
 | `extra` | 附加到 pageContext 的 dict |
+| `suggestions` | 面板空状态下的建议问题（字符串列表或 `{label, question}`） |
+| `empty_title` | 空状态标题，说明这个页面能问什么 |
 
 ---
 

@@ -1023,17 +1023,18 @@ const _hoisted_7$4 = {
 };
 const _hoisted_8$4 = { class: "aia-empty__title" };
 const _hoisted_9$4 = { class: "aia-suggestions" };
-const _hoisted_10$3 = {
+const _hoisted_10$3 = ["onClick"];
+const _hoisted_11$2 = {
   key: 0,
   class: "aia-banner"
 };
-const _hoisted_11$2 = ["disabled", "onKeydown"];
-const _hoisted_12$2 = ["disabled"];
-const _hoisted_13$2 = {
+const _hoisted_12$2 = ["disabled", "onKeydown"];
+const _hoisted_13$2 = ["disabled"];
+const _hoisted_14$1 = {
   key: 0,
   class: "aia-spinner"
 };
-const _hoisted_14$1 = { key: 1 };
+const _hoisted_15$1 = { key: 1 };
 
 const POS_KEY = 'aia.position';
 
@@ -1080,9 +1081,26 @@ const platformQuestion = iK(() =>
   isAppSurface.value ? '这个系统有哪些功能？' : '这个后台有哪些功能？',
 );
 const platformLabel = iK(() => (isAppSurface.value ? '系统有哪些功能' : '后台有哪些功能'));
-const emptyTitle = iK(() =>
-  isAppSurface.value ? '可以帮你查数据，也能代你完成操作' : '可以帮你查数据，也能代你操作后台',
-);
+const emptyTitle = iK(() => {
+  if (cfg.emptyTitle) return cfg.emptyTitle
+  return isAppSurface.value
+    ? '可以帮你查数据，也能代你完成操作'
+    : '可以帮你查数据，也能代你操作后台'
+});
+
+// 页面可以通过 cfg.suggestions 指定「这句页面该问什么」
+const suggestions = iK(() => {
+  const custom = Array.isArray(cfg.suggestions) ? cfg.suggestions : [];
+  if (custom.length) {
+    return custom.slice(0, 4).map((item) =>
+      typeof item === 'string' ? { label: item, question: item } : item,
+    )
+  }
+  return [
+    { label: platformLabel.value, question: platformQuestion.value },
+    { label: '你能做什么', question: '你能做什么？' },
+  ]
+});
 
 const open = tk(false);
 const draft = tk('');
@@ -1176,13 +1194,13 @@ return (_ctx, _cache) => {
           onPointerdown: startDrag,
           onClick: toggle
         }, [
-          _cache[3] || (_cache[3] = ih("span", { class: "aia-launcher__icon" }, "AI", -1 /* CACHED */)),
+          _cache[1] || (_cache[1] = ih("span", { class: "aia-launcher__icon" }, "AI", -1 /* CACHED */)),
           ih("span", _hoisted_2$a, eu(cfg.title), 1 /* TEXT */)
         ], 36 /* STYLE, NEED_HYDRATION */))
       : (ie(), io("section", _hoisted_3$a, [
           ih("header", _hoisted_4$8, [
             ih("div", _hoisted_5$6, [
-              _cache[4] || (_cache[4] = ih("span", { class: "aia-dot" }, null, -1 /* CACHED */)),
+              _cache[2] || (_cache[2] = ih("span", { class: "aia-dot" }, null, -1 /* CACHED */)),
               i_(" " + eu(cfg.title) + " ", 1 /* TEXT */),
               (cfg.user?.username)
                 ? (ie(), io("small", _hoisted_6$4, "· " + eu(cfg.user.username), 1 /* TEXT */))
@@ -1203,16 +1221,15 @@ return (_ctx, _cache) => {
             (!tO(messages).length)
               ? (ie(), io("div", _hoisted_7$4, [
                   ih("p", _hoisted_8$4, eu(emptyTitle.value), 1 /* TEXT */),
-                  _cache[5] || (_cache[5] = ih("p", { class: "aia-empty__hint" }, "写操作会先弹确认卡片，你点确认后才会执行。", -1 /* CACHED */)),
+                  _cache[3] || (_cache[3] = ih("p", { class: "aia-empty__hint" }, "写操作会先弹确认卡片，你点确认后才会执行。", -1 /* CACHED */)),
                   ih("div", _hoisted_9$4, [
-                    ih("button", {
-                      type: "button",
-                      onClick: _cache[0] || (_cache[0] = $event => (quickAsk(platformQuestion.value)))
-                    }, eu(platformLabel.value), 1 /* TEXT */),
-                    ih("button", {
-                      type: "button",
-                      onClick: _cache[1] || (_cache[1] = $event => (quickAsk('你能做什么？')))
-                    }, "你能做什么")
+                    (ie(true), io(r8, null, lD(suggestions.value, (item, index) => {
+                      return (ie(), io("button", {
+                        key: index,
+                        type: "button",
+                        onClick: $event => (quickAsk(item.question))
+                      }, eu(item.label), 9 /* TEXT, PROPS */, _hoisted_10$3))
+                    }), 128 /* KEYED_FRAGMENT */))
                   ])
                 ]))
               : ib("v-if", true),
@@ -1225,7 +1242,7 @@ return (_ctx, _cache) => {
             }), 128 /* KEYED_FRAGMENT */))
           ], 512 /* NEED_PATCH */),
           (tO(errorText))
-            ? (ie(), io("div", _hoisted_10$3, eu(tO(errorText)), 1 /* TEXT */))
+            ? (ie(), io("div", _hoisted_11$2, eu(tO(errorText)), 1 /* TEXT */))
             : ib("v-if", true),
           ih("form", {
             class: "aia-composer",
@@ -1234,13 +1251,13 @@ return (_ctx, _cache) => {
             nf(ih("textarea", {
               ref_key: "textarea",
               ref: textarea,
-              "onUpdate:modelValue": _cache[2] || (_cache[2] = $event => ((draft).value = $event)),
+              "onUpdate:modelValue": _cache[0] || (_cache[0] = $event => ((draft).value = $event)),
               class: "aia-input",
               rows: "1",
               placeholder: "问点什么，或者让它帮你改数据…",
               disabled: tO(busy),
               onKeydown: sb(s_(submit, ["exact","prevent"]), ["enter"])
-            }, null, 40 /* PROPS, NEED_HYDRATION */, _hoisted_11$2), [
+            }, null, 40 /* PROPS, NEED_HYDRATION */, _hoisted_12$2), [
               [si, draft.value]
             ]),
             ih("button", {
@@ -1249,9 +1266,9 @@ return (_ctx, _cache) => {
               disabled: tO(busy) || !draft.value.trim()
             }, [
               (tO(busy))
-                ? (ie(), io("span", _hoisted_13$2))
-                : (ie(), io("span", _hoisted_14$1, "发送"))
-            ], 8 /* PROPS */, _hoisted_12$2)
+                ? (ie(), io("span", _hoisted_14$1))
+                : (ie(), io("span", _hoisted_15$1, "发送"))
+            ], 8 /* PROPS */, _hoisted_13$2)
           ], 32 /* NEED_HYDRATION */)
         ]))
   ]))

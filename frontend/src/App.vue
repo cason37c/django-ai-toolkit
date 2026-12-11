@@ -42,9 +42,26 @@ const platformQuestion = computed(() =>
   isAppSurface.value ? '这个系统有哪些功能？' : '这个后台有哪些功能？',
 )
 const platformLabel = computed(() => (isAppSurface.value ? '系统有哪些功能' : '后台有哪些功能'))
-const emptyTitle = computed(() =>
-  isAppSurface.value ? '可以帮你查数据，也能代你完成操作' : '可以帮你查数据，也能代你操作后台',
-)
+const emptyTitle = computed(() => {
+  if (cfg.emptyTitle) return cfg.emptyTitle
+  return isAppSurface.value
+    ? '可以帮你查数据，也能代你完成操作'
+    : '可以帮你查数据，也能代你操作后台'
+})
+
+// 页面可以通过 cfg.suggestions 指定「这句页面该问什么」
+const suggestions = computed(() => {
+  const custom = Array.isArray(cfg.suggestions) ? cfg.suggestions : []
+  if (custom.length) {
+    return custom.slice(0, 4).map((item) =>
+      typeof item === 'string' ? { label: item, question: item } : item,
+    )
+  }
+  return [
+    { label: platformLabel.value, question: platformQuestion.value },
+    { label: '你能做什么', question: '你能做什么？' },
+  ]
+})
 
 const open = ref(false)
 const draft = ref('')
@@ -157,8 +174,12 @@ watch(
           <p class="aia-empty__title">{{ emptyTitle }}</p>
           <p class="aia-empty__hint">写操作会先弹确认卡片，你点确认后才会执行。</p>
           <div class="aia-suggestions">
-            <button type="button" @click="quickAsk(platformQuestion)">{{ platformLabel }}</button>
-            <button type="button" @click="quickAsk('你能做什么？')">你能做什么</button>
+            <button
+              v-for="(item, index) in suggestions"
+              :key="index"
+              type="button"
+              @click="quickAsk(item.question)"
+            >{{ item.label }}</button>
           </div>
         </div>
 

@@ -29,7 +29,7 @@ def _reverse_or_empty(name: str, **kwargs) -> str:
 
 
 @register.simple_tag(takes_context=True)
-def ai_panel(context, surface="app", title=None, summary="", bootstrap_url=None, extra=None):
+def ai_panel(context, surface="app", title=None, summary="", bootstrap_url=None, extra=None, suggestions=None, empty_title=None):
     """在页面里插入 AI 助手面板。
 
     参数：
@@ -72,6 +72,15 @@ def ai_panel(context, surface="app", title=None, summary="", bootstrap_url=None,
             "isSuperuser": bool(getattr(user, "is_superuser", False)),
         },
     }
+
+    # 页面可以告诉助手「这里该问什么」：列表元素可以是字符串或 {"label","question"}
+    if suggestions:
+        payload["suggestions"] = [
+            item if isinstance(item, dict) else {"label": str(item), "question": str(item)}
+            for item in suggestions
+        ][:4]
+    if empty_title:
+        payload["emptyTitle"] = empty_title
 
     return template.loader.render_to_string(
         "ai_assistant/panel_snippet.html",
