@@ -20,6 +20,8 @@ DEFAULTS = {
     "LLM_API_KEY": "",
     "LLM_MODEL": "deepseek-flash",
     "LLM_TIMEOUT": 90,
+    "LLM_MAX_RETRIES": 2,
+    "LLM_RETRY_BACKOFF": 0.5,
     "LLM_TEMPERATURE": 0.2,
     "LLM_THINKING": "",
     "LLM_PARALLEL_TOOL_CALLS": False,
