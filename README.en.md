@@ -57,13 +57,13 @@ python manage.py ai_tools --surface app
 ## Install (not on PyPI yet)
 
 ```bash
-pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.3"
 ```
 
 With JWT for business pages:
 
 ```bash
-pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1#egg=django-ai-toolkit[api]"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.3#egg=django-ai-toolkit[api]"
 ```
 
 Local development:

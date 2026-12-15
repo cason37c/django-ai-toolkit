@@ -98,6 +98,8 @@ html[data-theme="dark"] .aia-shell {
   right: 26px;
   bottom: 26px;
   width: 400px;
+  height: 640px;
+  max-height: calc(100vh - 52px);
   height: min(640px, calc(100vh - 52px));
   display: flex;
   flex-direction: column;
@@ -111,6 +113,7 @@ html[data-theme="dark"] .aia-shell {
 
 .aia-header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px;
@@ -156,6 +159,7 @@ html[data-theme="dark"] .aia-shell {
 /* ---------------- 消息区 ---------------- */
 .aia-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 14px;
   display: flex;
@@ -491,6 +495,7 @@ html[data-theme="dark"] .aia-shell {
 
 .aia-composer {
   display: flex;
+  flex-shrink: 0;
   gap: 8px;
   padding: 10px;
   border-top: 1px solid var(--aia-border);
@@ -770,6 +775,7 @@ html[data-theme="dark"] .aia-shell {
     bottom: 0;
     width: 100vw;
     height: 100vh;
+    max-height: 100vh;
     border-radius: 0;
   }
 }

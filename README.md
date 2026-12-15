@@ -24,7 +24,7 @@
 ## 接入一个新项目
 
 ```bash
-pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.1"
+pip install "git+https://github.com/cason37c/django-ai-toolkit.git@v0.2.3"
 ```
 
 ```python
