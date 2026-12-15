@@ -11,6 +11,14 @@
 - 模型：任意 OpenAI 兼容端点（DeepSeek / OpenAI / 通义 / vLLM / Ollama）
 - 前端：Vue 3，产物已构建好，后台自动注入、业务 SPA 直接 import
 
+## 在线演示
+
+网络合规平台（设备合规扫描 + 变更审批 + AI 助手）：**<http://111.228.38.7:28397/>**
+
+- 演示源码：[demo-network](https://github.com/cason37c/demo-network)
+- 同场景 FastAPI + Vue 版：<http://111.228.38.7:28397/asgi/>
+- 演示账号在登录页直接列出；演示环境可能随时下线
+
 [快速开始](docs/quickstart.md) · [运行仓库示例](CONTRIBUTING.md#环境准备) · [文档](#文档)
 
 ## 接入一个新项目

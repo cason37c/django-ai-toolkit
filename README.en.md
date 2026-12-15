@@ -9,6 +9,14 @@
 - Models: any OpenAI-compatible endpoint (DeepSeek / OpenAI / Qwen / vLLM / Ollama).
 - Frontend: prebuilt Vue panel; auto-injected into admin, one template tag for your own pages.
 
+## Live demo
+
+Network compliance platform (compliance scanning, change approval, AI assistant): **<http://111.228.38.7:28397/>**
+
+- Demo source: [demo-network](https://github.com/cason37c/demo-network)
+- Same scenario with FastAPI + Vue: <http://111.228.38.7:28397/asgi/>
+- Demo accounts are listed on the login page; the live demo may be taken offline at any time.
+
 [Quickstart](docs/quickstart.en.md) · [Contributing and demo setup](CONTRIBUTING.md) · [Docs](#docs)
 
 ---
