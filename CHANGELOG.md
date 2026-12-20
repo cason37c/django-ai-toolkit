@@ -1,5 +1,9 @@
 # 更新日志
 
+## 0.2.8
+
+- `ToolSpec` 构造时强制校验 `description` 必须是字符串；传错类型会立即抛出带工具名的 `TypeError`，避免到模型请求时才出现 400。
+
 ## 0.2.7
 
 - 修复 `assistant_access_set` 工具的 `description` 因尾逗号变成 tuple，导致全权限后台助手的模型请求被 DashScope 以 400 拒绝的问题。

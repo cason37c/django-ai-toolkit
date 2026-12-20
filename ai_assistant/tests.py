@@ -1406,6 +1406,21 @@ class AssistantPermissionTests(TestCase):
 class AiToolDecoratorTests(TestCase):
     """@ai_tool 声明的方法应当自动变成工具，不需要额外注册。"""
 
+    def test_tool_spec_rejects_non_string_description(self):
+        from ai_assistant.core.decorators import ToolKind
+        from ai_assistant.core.registry import ToolSpec
+
+        with self.assertRaisesRegex(TypeError, "description 必须是字符串"):
+            ToolSpec(
+                name="bad_description",
+                title="坏描述",
+                description=("描述被写成了 tuple",),
+                kind=ToolKind.QUERY,
+                module="测试",
+                parameters={"type": "object", "properties": {}},
+                handler=lambda ctx: None,
+            )
+
     def test_admin_tool_descriptions_are_strings_in_model_payload(self):
         from django.contrib.auth import get_user_model
 
