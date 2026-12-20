@@ -99,7 +99,12 @@ def decide_action(action_id: int, user, *, approved: bool, surface: str) -> Acti
                     "message": "该操作当前不可用（可能权限已变更）。",
                 },
             }
-            return _failed_decision(action, payload)
+            action.status = "failed"
+            action.error = "tool_unavailable"
+            action.save(update_fields=["status", "error"])
+            Message.record_tool_result(action.conversation, action.tool_call_id, payload)
+            _record_deferred(action)
+            return ActionDecision(action, payload=payload)
 
         guard = getattr(spec, "guard", None)
         if guard is not None and getattr(guard, "recheck", None) is not None:
