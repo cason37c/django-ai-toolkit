@@ -66,9 +66,17 @@ globalThis.fetch = window.fetch = async (url, options = {}) => {
     return jsonResponse({ access: 'fake-token', expires_in: 3600, user: { username: 'admin' } })
   }
   if (String(url).includes('/confirm/')) {
+    const confirmCalls = calls.filter((call) => call.url.includes('/confirm/'))
+    if (confirmCalls.length === 1) {
+      return sseResponse([
+        'event: token\ndata: {"text":"目标记录在等待确认期间发生了变化，已按最新数据重新生成确认，请检查后再次确认。"}\n\n',
+        'event: action_proposal\ndata: {"action_id":8,"call_id":"c2","tool_name":"auth_user_update","title":"修改用户","args":{"id":1,"first_name":"张三"},"fields":[{"key":"id","label":"用户 ID"},{"key":"first_name","label":"名字"}],"risk":"medium","expires_at":"2026-01-01T00:00:00Z","rebased":true}\n\n',
+        'event: done\ndata: {"conversation_id":1,"paused":true}\n\n',
+      ])
+    }
     return sseResponse([
-      'event: action_result\ndata: {"action_id":1,"ok":true,"payload":{"ok":true,"data":{}}}\n\n',
-      'event: token\ndata: {"text":"已经把张三的名字改好了。"}\n\n',
+      'event: action_result\ndata: {"call_id":"c2","action_id":8,"ok":true,"payload":{"ok":true,"data":{}}}\n\n',
+      'event: token\ndata: {"text":"已经按最新记录改好了。"}\n\n',
       'event: done\ndata: {"conversation_id":1}\n\n',
     ])
   }
@@ -139,9 +147,25 @@ const confirmBtn = document.querySelector('.aia-action .aia-btn--primary')
 confirmBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
 await sleep(250)
 
-const confirmCall = calls.find((c) => c.url.includes('/confirm/'))
-assert(confirmCall && confirmCall.url.includes('/actions/7/confirm/'), '确认请求打到正确的 action')
-const bodyText = document.querySelector('.aia-body').textContent
-assert(bodyText.includes('已经把张三的名字改好了'), '执行结果回显到对话')
+const confirmCalls = calls.filter((c) => c.url.includes('/confirm/'))
+assert(confirmCalls.length === 1 && confirmCalls[0].url.includes('/actions/7/confirm/'), '第一次确认打到旧 action')
+let bodyText = document.querySelector('.aia-body').textContent
+let actionCards = document.querySelectorAll('.aia-action')
+assert(actionCards.length === 2, '旧确认后出现两张确认卡片')
+assert(bodyText.includes('目标记录在等待确认期间发生了变化'), '显示记录变化提示')
+assert(actionCards[0].querySelector('.aia-btn--primary').disabled, '旧卡片的确认按钮已禁用')
+const newConfirmBtn = actionCards[1].querySelector('.aia-btn--primary')
+assert(newConfirmBtn && !newConfirmBtn.disabled, '新卡片的确认按钮可点击')
+assert(actionCards[1].textContent.includes('张三'), '新卡片仍展示最新参数')
+assert(!bodyText.includes('已经按最新记录改好了'), '旧确认没有返回执行结果')
+
+console.log('点击新卡片的确认执行…')
+newConfirmBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+await sleep(250)
+
+const allConfirmCalls = calls.filter((c) => c.url.includes('/confirm/'))
+assert(allConfirmCalls.length === 2 && allConfirmCalls[1].url.includes('/actions/8/confirm/'), '第二次确认打到新 action')
+bodyText = document.querySelector('.aia-body').textContent
+assert(bodyText.includes('已经按最新记录改好了'), '第二次确认后执行结果回显到对话')
 
 console.log('\n前端冒烟测试全部通过')
