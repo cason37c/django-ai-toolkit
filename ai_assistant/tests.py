@@ -1406,6 +1406,38 @@ class AssistantPermissionTests(TestCase):
 class AiToolDecoratorTests(TestCase):
     """@ai_tool 声明的方法应当自动变成工具，不需要额外注册。"""
 
+    def test_admin_tool_descriptions_are_strings_in_model_payload(self):
+        from django.contrib.auth import get_user_model
+
+        from ai_assistant.contrib.admin.introspection import build_admin_tools, clear_catalog
+        from ai_assistant.core.executor import build_request
+        from ai_assistant.core.providers import build_tools
+
+        clear_catalog()
+        try:
+            User = get_user_model()
+            superuser = User.objects.create_superuser(
+                "description_probe", "description@example.com", "probe-pass-123"
+            )
+            # build_tools 是真正发给模型的集合：自动 CRUD + 显式注册的工具。
+            specs = build_tools(build_request(superuser), "admin")
+            for spec in specs:
+                payload = spec.to_openai()["function"]
+                self.assertIsInstance(
+                    payload["description"], str,
+                    f"{spec.name} description 不是字符串",
+                )
+            access_spec = next(
+                spec for spec in specs if spec.name == "assistant_access_set"
+            )
+            self.assertIsInstance(access_spec.description, str)
+            self.assertIn("关闭或开启某个账号", access_spec.description)
+            # 自动生成的工具目录本身也必须是字符串描述。
+            for spec in build_admin_tools():
+                self.assertIsInstance(spec.to_openai()["function"]["description"], str, spec.name)
+        finally:
+            clear_catalog()
+
     def test_decorated_method_becomes_tool(self):
         from django.contrib import admin
         from django.contrib.auth import get_user_model
