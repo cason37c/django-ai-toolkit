@@ -140,6 +140,7 @@ def _declared_tools(model, model_admin, request) -> list[ToolSpec]:
                 confirm=_should_confirm(meta_info.kind, meta_info.risk, meta_info.confirm),
                 parameters=meta_info.parameters,
                 handler=CustomMethodHandler(model_admin, attr_name, meta_info, meta_info.description),
+                guard=meta_info.guard,
                 source="custom",
             )
         )
@@ -271,6 +272,7 @@ def _build_for_model(model, model_admin, request, declared_only: bool = False) -
             "type": "integer",
             "description": f"{noun}的主键 ID",
         }
+        update_handler = UpdateHandler(model_admin)
         specs.append(
             ToolSpec(
                 name=f"{label}_update",
@@ -290,7 +292,8 @@ def _build_for_model(model, model_admin, request, declared_only: bool = False) -
                     "required": ["id"],
                     "additionalProperties": False,
                 },
-                handler=UpdateHandler(model_admin),
+                handler=update_handler,
+                guard=update_handler,
                 view=VIEW_DIFF, verb="change", model_admin=model_admin,
                 model=model,
             )
@@ -298,6 +301,7 @@ def _build_for_model(model, model_admin, request, declared_only: bool = False) -
 
     # --- 删除 ---------------------------------------------------------
     if allowed("delete") and model_admin.has_delete_permission(request):
+        delete_handler = DeleteHandler(model_admin)
         specs.append(
             ToolSpec(
                 name=f"{label}_delete",
@@ -309,7 +313,8 @@ def _build_for_model(model, model_admin, request, declared_only: bool = False) -
                 risk=RiskLevel.HIGH,
                 confirm=True,
                 parameters=pk_schema(model),
-                handler=DeleteHandler(model_admin),
+                handler=delete_handler,
+                guard=delete_handler,
                 view=VIEW_DELETED, verb="delete", model_admin=model_admin,
                 model=model,
             )

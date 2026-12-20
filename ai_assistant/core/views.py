@@ -214,7 +214,7 @@ class PendingActionView(AIViewMixin, APIView):
         if decision.expired_now:
             return Response({"detail": "该操作已过期，请重新发起"},
                             status=status.HTTP_410_GONE)
-        if decision.payload is None:
+        if decision.payload is None and decision.rebased_action is None:
             label = decision.action.get_status_display()
             return Response({"detail": f"该操作状态为 {label}，不能重复处理"},
                             status=status.HTTP_409_CONFLICT)

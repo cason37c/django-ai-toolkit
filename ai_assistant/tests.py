@@ -67,6 +67,23 @@ def events_of(events, name: str) -> list[dict]:
     return [e["data"] for e in events if e["event"] == name]
 
 
+def sse_frames(body: str) -> list[tuple[str, dict]]:
+    frames: list[tuple[str, dict]] = []
+    for block in body.split("\n\n"):
+        if not block.strip():
+            continue
+        event = "message"
+        data_lines: list[str] = []
+        for line in block.splitlines():
+            if line.startswith("event:"):
+                event = line[6:].strip()
+            elif line.startswith("data:"):
+                data_lines.append(line[5:].strip())
+        if data_lines:
+            frames.append((event, json.loads("\n".join(data_lines))))
+    return frames
+
+
 # ---------------------------------------------------------------------------
 class RegistryTests(TestCase):
     def setUp(self):
@@ -786,6 +803,150 @@ class ConfirmEndpointTests(TestCase):
         self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
         pending.refresh_from_db()
         self.assertEqual(pending.status, "rejected")
+
+    def test_changed_target_rebases_and_requiring_second_confirmation(self):
+        fake = FakeLLM(
+            {"tool_calls": [tool_call("c_rebase", "auth_user_update",
+                                      {"id": self.target.pk, "last_name": "新姓"})]},
+            {"content": "改好了。"},
+        )
+        with patch("ai_assistant.core.agent.stream_chat", fake):
+            events = collect(
+                agent.start_turn(self.conversation, self.admin, "改一下他的姓")
+            )
+        old = PendingAction.objects.get(
+            pk=events_of(events, "action_proposal")[0]["action_id"]
+        )
+        self.assertIsNotNone(old.baseline)
+
+        # 模拟用户 B 在用户 A 等待确认期间修改了同一条记录
+        self.target.first_name = "B改的名字"
+        self.target.save(update_fields=["first_name"])
+
+        response = self.client.post(
+            f"/api/ai/actions/{old.pk}/confirm/", **self._auth()
+        )
+        self.assertEqual(response.status_code, 200)
+        body = b"".join(response.streaming_content).decode("utf-8")
+        frames = sse_frames(body)
+        self.assertTrue(any(event == "token" and "重新生成确认" in data.get("text", "")
+                            for event, data in frames))
+        self.assertFalse(any(event == "action_result" for event, _ in frames))
+        proposals = [(event, data) for event, data in frames if event == "action_proposal"]
+        self.assertEqual(len(proposals), 1)
+        new_id = proposals[0][1]["action_id"]
+        self.assertNotEqual(new_id, old.pk)
+
+        old.refresh_from_db()
+        self.assertEqual(old.status, "superseded")
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.first_name, "B改的名字", "旧动作绝不能在重算时执行")
+        new = PendingAction.objects.get(pk=new_id)
+        self.assertEqual(new.status, "pending")
+        self.assertEqual(new.args["last_name"], "新姓")
+
+        # 用户 A 在看到新确认内容后再次确认，这次才执行
+        with patch("ai_assistant.core.agent.stream_chat", FakeLLM({"content": "改好了。"})):
+            response = self.client.post(
+                f"/api/ai/actions/{new.pk}/confirm/", **self._auth()
+            )
+            body = b"".join(response.streaming_content).decode("utf-8")
+        self.assertIn("event: action_result", body)
+        new.refresh_from_db()
+        self.assertEqual(new.status, "executed")
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.last_name, "新姓")
+        self.assertEqual(self.target.first_name, "B改的名字")
+
+    def test_rebased_different_field_preserves_other_user_change(self):
+        fake = FakeLLM(
+            {"tool_calls": [tool_call("c_diff", "auth_user_update",
+                                      {"id": self.target.pk, "last_name": "A的姓"})]},
+            {"content": "改好了。"},
+        )
+        with patch("ai_assistant.core.agent.stream_chat", fake):
+            events = collect(
+                agent.start_turn(self.conversation, self.admin, "改姓")
+            )
+        old = PendingAction.objects.get(
+            pk=events_of(events, "action_proposal")[0]["action_id"]
+        )
+        self.target.first_name = "B的名字"
+        self.target.save(update_fields=["first_name"])
+
+        response = self.client.post(
+            f"/api/ai/actions/{old.pk}/confirm/", **self._auth()
+        )
+        body = b"".join(response.streaming_content).decode("utf-8")
+        proposal = next(data for event, data in sse_frames(body)
+                        if event == "action_proposal")
+        new = PendingAction.objects.get(pk=proposal["action_id"])
+
+        with patch("ai_assistant.core.agent.stream_chat", FakeLLM({"content": "改好了。"})):
+            self.client.post(
+                f"/api/ai/actions/{new.pk}/confirm/", **self._auth()
+            ).close()
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.first_name, "B的名字")
+        self.assertEqual(self.target.last_name, "A的姓")
+
+    def test_changed_same_field_only_overwrites_after_second_confirmation(self):
+        fake = FakeLLM(
+            {"tool_calls": [tool_call("c_same_field", "auth_user_update",
+                                      {"id": self.target.pk, "last_name": "A的姓"})]},
+            {"content": "改好了。"},
+        )
+        with patch("ai_assistant.core.agent.stream_chat", fake):
+            events = collect(
+                agent.start_turn(self.conversation, self.admin, "改姓")
+            )
+        old = PendingAction.objects.get(
+            pk=events_of(events, "action_proposal")[0]["action_id"]
+        )
+        self.target.last_name = "B的姓"
+        self.target.save(update_fields=["last_name"])
+
+        response = self.client.post(
+            f"/api/ai/actions/{old.pk}/confirm/", **self._auth()
+        )
+        body = b"".join(response.streaming_content).decode("utf-8")
+        proposal = next(data for event, data in sse_frames(body)
+                        if event == "action_proposal")
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.last_name, "B的姓")
+        new = PendingAction.objects.get(pk=proposal["action_id"])
+
+        with patch("ai_assistant.core.agent.stream_chat", FakeLLM({"content": "改好了。"})):
+            self.client.post(
+                f"/api/ai/actions/{new.pk}/confirm/", **self._auth()
+            ).close()
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.last_name, "A的姓")
+
+    def test_deleted_target_does_not_rebase_or_execute(self):
+        fake = FakeLLM(
+            {"tool_calls": [tool_call("c_deleted", "auth_user_update",
+                                      {"id": self.target.pk, "last_name": "新姓"})]},
+            {"content": "改好了。"},
+        )
+        with patch("ai_assistant.core.agent.stream_chat", fake):
+            events = collect(
+                agent.start_turn(self.conversation, self.admin, "改姓")
+            )
+        old = PendingAction.objects.get(
+            pk=events_of(events, "action_proposal")[0]["action_id"]
+        )
+        self.target.delete()
+        with patch("ai_assistant.core.agent.stream_chat", FakeLLM({"content": "目标不存在。"})):
+            response = self.client.post(
+                f"/api/ai/actions/{old.pk}/confirm/", **self._auth()
+            )
+            body = b"".join(response.streaming_content).decode("utf-8")
+        old.refresh_from_db()
+        self.assertEqual(old.status, "failed")
+        self.assertFalse(PendingAction.objects.filter(conversation=self.conversation,
+                                                       status="pending").exists())
+        self.assertIn("event: action_result", body)
 
     def test_confirmation_persists_before_the_client_reads_the_stream(self):
         pending = PendingAction.objects.create(

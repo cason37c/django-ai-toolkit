@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from ..conf import ai_settings
 from .actions import ActionDecision, decide_action
-from .executor import build_request, execute
+from .executor import ToolContext, build_request, execute
 from .scope import is_in_scope, off_topic_reply
 from .scope_observe import record as record_scope
 from .providers import build_tools, capabilities
@@ -290,6 +290,16 @@ def resume_after_action(
 
 
 def stream_after_action(decision: ActionDecision, user) -> Generator[dict, None, None]:
+    if decision.rebased_action is not None:
+        if decision.message:
+            yield ev("token", {"text": decision.message})
+        if decision.rebased_payload:
+            yield ev("action_proposal", decision.rebased_payload)
+        yield ev(
+            "done",
+            {"conversation_id": decision.action.conversation_id, "paused": True},
+        )
+        return
     if decision.payload is None:
         return
     action = decision.action
@@ -496,6 +506,21 @@ def _handle_tool_calls(
                 for i, c in enumerate(tool_calls)
                 if i > index
             ]
+            baseline = None
+            guard = getattr(spec, "guard", None)
+            if guard is not None and getattr(guard, "snapshot", None) is not None:
+                try:
+                    baseline = guard.snapshot(
+                        ToolContext(
+                            request=build_request(user),
+                            user=user,
+                            args=dict(args),
+                            conversation_id=conversation.id,
+                        ),
+                        dict(args),
+                    )
+                except Exception:  # noqa: BLE001 - 基线采集失败不阻止生成待确认动作
+                    log.exception("action.guard_snapshot_failed name=%s", name)
             pending = PendingAction.objects.create(
                 conversation=conversation,
                 user=user,
@@ -504,6 +529,7 @@ def _handle_tool_calls(
                 tool_name=name,
                 title=spec.title,
                 args=args,
+                baseline=baseline,
                 deferred_calls=deferred,
                 risk=spec.risk.value,
                 surface=surface,

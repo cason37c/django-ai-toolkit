@@ -8,10 +8,13 @@ log_addition ...），因此：
 """
 from __future__ import annotations
 
+import hashlib
+
 from django import forms
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.db import models, transaction
 
+from ...core.conflicts import ActionRecheck
 from ...core.errors import ToolError, ToolPermissionDenied
 from ...core.executor import ToolContext
 from ...core.schema import instance_to_dict, list_row
@@ -58,6 +61,105 @@ def build_partial_form_data(form_class, obj, overrides: dict) -> dict:
         else:
             data[name] = value
     return data
+
+
+def _field_hashes(obj) -> dict[str, str]:
+    """按字段记录内容摘要；只保存摘要，不把原始记录复制进待确认动作。"""
+    result: dict[str, str] = {}
+    for field in obj._meta.concrete_fields:
+        value = getattr(obj, field.attname, None)
+        result[field.name] = hashlib.sha256(
+            repr(value).encode("utf-8")
+        ).hexdigest()
+    return result
+
+
+def _short_value(value, limit: int = 180) -> str:
+    text = str(value).replace("\r", " ").replace("\n", " ")
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+class RecordActionGuard:
+    """自动 CRUD 的写操作保护。
+
+    提议时保存目标记录的字段摘要；确认时在事务内锁定目标记录并重新计算。
+    如果记录发生变化，确认不会直接执行，而是由框架生成新的待确认动作。
+    """
+
+    def _lookup(self, request, pk, *, lock: bool = False):
+        queryset = self.ma.get_queryset(request)
+        if lock:
+            queryset = queryset.select_for_update()
+        return queryset.filter(pk=pk).first()
+
+    def _baseline(self, obj) -> dict:
+        return {
+            "model": self.model._meta.label,
+            "id": str(obj.pk),
+            "fields": _field_hashes(obj),
+        }
+
+    def snapshot(self, ctx, args) -> dict | None:
+        if "id" not in args:
+            return None
+        obj = self._lookup(ctx.request, args.get("id"))
+        return self._baseline(obj) if obj is not None else None
+
+    def recheck(self, ctx, args, baseline):
+        # 旧版本创建的动作没有基线，保持原有行为，避免部署后已有动作全部失效。
+        if baseline is None:
+            return ActionRecheck(changed=False)
+        self.check_permission(ctx.request)
+        pk = args.get("id", baseline.get("id"))
+        if pk is None:
+            return ActionRecheck(
+                changed=True,
+                can_rebase=False,
+                message="缺少目标记录 ID，原操作未执行。",
+            )
+        obj = self._lookup(ctx.request, pk, lock=True)
+        if obj is None:
+            return ActionRecheck(
+                changed=True,
+                can_rebase=False,
+                message="目标记录已不存在，可能已被删除，原操作未执行。",
+            )
+        current = self._baseline(obj)
+        old_fields = baseline.get("fields") or {}
+        new_fields = current.get("fields") or {}
+        if old_fields == new_fields:
+            return ActionRecheck(changed=False)
+
+        changed = [name for name in new_fields if old_fields.get(name) != new_fields[name]]
+        labels: list[str] = []
+        for name in changed[:8]:
+            try:
+                labels.append(str(self.model._meta.get_field(name).verbose_name))
+            except Exception:
+                labels.append(name)
+        suffix = " 等" if len(changed) > 8 else ""
+        message = (
+            "目标记录在等待确认期间发生了变化，已按最新数据重新生成确认，请检查后再次确认。"
+            f"变化字段：{'、'.join(labels) or '未知'}{suffix}。"
+        )
+        if self.perm_kind == "change":
+            for name in args:
+                if name == "id" or name not in new_fields:
+                    continue
+                if "password" in name.lower() or "secret" in name.lower():
+                    continue
+                try:
+                    field = self.model._meta.get_field(name)
+                    value = getattr(obj, field.attname, None)
+                    message += f" {field.verbose_name} 当前值：{_short_value(value)}。"
+                except Exception:
+                    continue
+        return ActionRecheck(
+            changed=True,
+            baseline=current,
+            args=dict(args),
+            message=message,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -195,7 +297,7 @@ class CreateHandler(BaseHandler):
 
 
 # ---------------------------------------------------------------------------
-class UpdateHandler(BaseHandler):
+class UpdateHandler(RecordActionGuard, BaseHandler):
     perm_kind = "change"
     side_effect = True
 
@@ -261,7 +363,7 @@ class UpdateHandler(BaseHandler):
 
 
 # ---------------------------------------------------------------------------
-class DeleteHandler(BaseHandler):
+class DeleteHandler(RecordActionGuard, BaseHandler):
     perm_kind = "delete"
     side_effect = True
 

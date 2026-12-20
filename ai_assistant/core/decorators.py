@@ -57,6 +57,7 @@ class AIToolMeta:
     confirm: bool | None = None      # None = 交给全局 CONFIRM_POLICY 决定
     name: str | None = None
     enabled: bool = True
+    guard: Any = None
 
 
 def ai_tool(
@@ -76,6 +77,7 @@ def ai_tool(
     confirm: bool | None = None,
     name: str | None = None,
     enabled: bool = True,
+    guard: Any = None,
 ) -> Callable:
     """把一个 ModelAdmin 方法（或任意 callable）声明为 AI 工具。
 
@@ -100,6 +102,7 @@ def ai_tool(
                 labels=labels or {},
                 serializer=serializer,
                 parameters=parameters,
+                guard=guard,
             )
         func.__ai_tool__ = AIToolMeta(
             kind=ToolKind(kind),
@@ -111,6 +114,7 @@ def ai_tool(
             confirm=confirm,
             name=name,
             enabled=enabled,
+            guard=guard,
         )
         return func
 
@@ -204,6 +208,7 @@ def _register_as_tool(
     labels,
     serializer,
     parameters,
+    guard=None,
 ):
     """把普通函数注册成工具：schema 优先取序列化器，其次取函数签名。"""
     from .toolbox import register_tool
@@ -255,4 +260,5 @@ def _register_as_tool(
         labels=labels or {},
         parameters=parameters,
         handler=handler,
+        guard=guard,
     )

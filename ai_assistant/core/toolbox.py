@@ -79,6 +79,7 @@ def register_tool(
     labels: dict[str, str] | None = None,
     data_target: str = "",
     model=None,
+    guard: Any = None,
 ) -> ToolSpec:
     """注册一个业务工具。
 
@@ -107,6 +108,7 @@ def register_tool(
         check=check,
         data_target=data_target,
         model=model,
+        guard=guard,
     )
     _REGISTRY[name] = spec
     return spec

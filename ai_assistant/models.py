@@ -86,6 +86,7 @@ class PendingAction(models.Model):
         ("rejected", "已拒绝"),
         ("expired", "已过期"),
         ("failed", "执行失败"),
+        ("superseded", "已重新生成确认"),
     ]
 
     RISK_CHOICES = [
@@ -120,6 +121,7 @@ class PendingAction(models.Model):
     tool_name = models.CharField("工具名", max_length=128)
     title = models.CharField("操作标题", max_length=200, blank=True, default="")
     args = models.JSONField("参数", default=dict)
+    baseline = models.JSONField("操作基线", null=True, blank=True)
     deferred_calls = models.JSONField("被跳过的调用", default=list, blank=True)
     risk = models.CharField("风险", max_length=16, choices=RISK_CHOICES, default="medium")
     status = models.CharField("状态", max_length=16, choices=STATUS_CHOICES, default="pending")

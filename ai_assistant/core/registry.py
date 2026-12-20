@@ -28,6 +28,7 @@ class ToolSpec:
     verb: str = ""                 # view / add / change / delete，用于按请求判权
     data_target: str = ""          # 数据对象标识（如 assets.ipaddress），供合规策略匹配
     model_admin: Any = None        # 关联的 ModelAdmin，仅 admin 工具
+    guard: Any = None              # 可选：写操作基线采集/确认前重算钩子
 
     # ------------------------------------------------------------------
     def to_openai(self) -> dict[str, Any]:
