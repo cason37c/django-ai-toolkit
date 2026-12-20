@@ -10,12 +10,13 @@ from unittest.mock import patch
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from ai_assistant.core import agent
 from ai_assistant.core.decorators import RiskLevel, ToolKind, ai_tool
-from ai_assistant.core.executor import build_request, execute
+from ai_assistant.core.executor import ToolContext, build_request, execute
 from ai_assistant.core.providers import build_tools
 from ai_assistant.models import Conversation, Message, PendingAction, ToolAudit
 from ai_assistant.core.schema import ToolArgumentError, form_to_schema, validate_args
@@ -947,6 +948,27 @@ class ConfirmEndpointTests(TestCase):
         self.assertFalse(PendingAction.objects.filter(conversation=self.conversation,
                                                        status="pending").exists())
         self.assertIn("event: action_result", body)
+
+    def test_guard_detects_many_to_many_changes(self):
+        from ai_assistant.core.providers import find_tool
+
+        spec = find_tool(build_request(self.admin), "auth_user_update", "admin")
+        group_a = Group.objects.create(name="guard-group-a")
+        group_b = Group.objects.create(name="guard-group-b")
+        self.target.groups.add(group_a)
+        args = {"id": self.target.pk, "groups": [group_a.pk]}
+        ctx = ToolContext(
+            request=build_request(self.admin),
+            user=self.admin,
+            args=dict(args),
+            conversation_id=self.conversation.id,
+        )
+        baseline = spec.guard.snapshot(ctx, dict(args))
+        self.assertIn("groups", baseline["fields"])
+        self.target.groups.add(group_b)
+        result = spec.guard.recheck(ctx, dict(args), baseline)
+        self.assertTrue(result.changed)
+        self.assertIn("组", result.message)
 
     def test_confirmation_persists_before_the_client_reads_the_stream(self):
         pending = PendingAction.objects.create(

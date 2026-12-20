@@ -71,6 +71,16 @@ def _field_hashes(obj) -> dict[str, str]:
         result[field.name] = hashlib.sha256(
             repr(value).encode("utf-8")
         ).hexdigest()
+    for field in obj._meta.many_to_many:
+        try:
+            values = sorted(
+                str(pk) for pk in getattr(obj, field.name).values_list("pk", flat=True)
+            )
+        except Exception:
+            continue
+        result[field.name] = hashlib.sha256(
+            repr(values).encode("utf-8")
+        ).hexdigest()
     return result
 
 
