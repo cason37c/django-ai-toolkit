@@ -60,8 +60,8 @@ python manage.py runserver
 
 | surface | 谁用 | 工具从哪来 | 鉴权 |
 |---|---|---|---|
-| `admin` | 后台管理员（`is_staff`） | `admin.site` 自动推导 + `register_tool(..., surface=("app","admin"))` | Admin session → `/bootstrap/` 换 JWT |
-| `app` | 业务端普通用户 | `register_tool()` 显式注册，`surface` 含 `app` | 你自己的 JWT，不走 bootstrap |
+| `admin` | 后台管理员（`is_staff`） | `admin.site` 自动推导 + `register_tool(..., surface=("app","admin"))` + DRF 显式注册 | Admin session → `/bootstrap/` 换 JWT |
+| `app` | 业务端普通用户 | `register_tool()` + `register_drf_view()` 显式注册，`surface` 含 `app` | 你自己的 JWT，不走 bootstrap |
 
 请求头 `X-AI-Surface` 指定，缺省 `admin`。
 
@@ -127,6 +127,48 @@ register_tool(
 > **铁律**：业务 handler 必须用 `ctx.user` 过滤数据。不要复用 admin 的 handler
 > ——它的 `get_queryset()` 假设调用者是 staff。
 
+### 3. DRF View / ViewSet（显式白名单）
+
+DRF 项目可以用 `register_drf_view()` 把 `APIView`、`GenericAPIView`、
+`ViewSet`、`GenericViewSet`、`ModelViewSet` 显式接入；不会扫描全站 URLconf。
+标准 CRUD 自动生成，自定义动作和 APIView 方法用 `@ai_tool` 标注：
+
+```python
+from rest_framework import permissions, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from ai_assistant.contrib.drf import register_drf_view
+from ai_assistant.core.decorators import ai_tool, RiskLevel, ToolKind
+
+
+@register_drf_view(surface=("app",), name_prefix="order")
+class OrderViewSet(viewsets.ModelViewSet):
+    queryset = Order.objects.all()
+    serializer_class = OrderSerializer
+    permission_classes = [permissions.IsAuthenticated, IsOrderOwner]
+
+    @ai_tool(
+        kind=ToolKind.ACTION,
+        title="取消订单",
+        description="取消一条尚未发货的订单。",
+        risk=RiskLevel.HIGH,
+        confirm=True,
+    )
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        order = self.get_object()
+        order.status = "cancelled"
+        order.save(update_fields=["status"])
+        return Response({"id": order.pk, "status": order.status})
+```
+
+- `ModelViewSet` 自动得到 list / retrieve / create / update / partial_update / destroy；只生成 `http_method_names` 允许且方法确实存在的动作。
+- `ViewSet` / `GenericViewSet` 只生成实际混入的标准动作和带 `@ai_tool` 的 `@action`。
+- `APIView` / `GenericAPIView` 只暴露显式加了 `@ai_tool` 的 HTTP 方法。
+- 参数 Schema 优先取 `@ai_tool(serializer=...)` 或 `parameters=...`，否则对方法签名推导；写操作走现有 `PendingAction` 确认，标准 update / partial_update / destroy 自动带 DRF 记录基线 guard。
+- `permission_classes`、对象级权限、`get_queryset()`、Serializer 校验和 Response 都由适配器复用。方法签名里除 `request` 外的参数按 URL kwargs 传入；query / body 参数请在 `@ai_tool` 里用 `parameters` 或 `serializer` 声明。
+
 ## 包结构
 
 ```
@@ -147,6 +189,11 @@ ai_assistant/
 │   ├── handlers.py       # 走 ModelAdmin 的 CRUD
 │   ├── panel.py          # 把面板注入后台页面
 │   └── policies.py       # 密码策略
+├── contrib/drf/          # DRF 适配层，可选
+│   ├── introspection.py  # View/ViewSet → ToolSpec
+│   ├── handlers.py       # 拆分 path/query/body 并调用 View
+│   ├── runtime.py        # 合成 DRF Request、检查权限、转换 Response
+│   └── guards.py         # update/destroy 的记录基线
 ├── models.py             # 会话 / 消息 / 待确认操作 / 审计
 └── static/ai_assistant/panel/   # 前端产物
 ```
@@ -508,3 +555,6 @@ cd frontend && npm install && npm run smoke && npm run smoke:spa
 - 模型调用是同步流式的；生产用 ASGI（uvicorn）或 gunicorn + gevent。
 - 单轮只确认一个写操作，同轮后续调用标记为「已跳过」。
 - `MAX_TOOLS_PER_TURN`（默认 48）限制每次发送给模型的工具定义数。能力目录、工具搜索和动作确认仍使用当前账号的完整授权工具集合。
+- DRF 适配要求显式 `register_drf_view()`，不会自动扫描 URLconf；认证由宿主完成，适配层复用 `permission_classes` 和对象级权限，但不运行 authentication、throttling、version negotiation。
+- DRF 方法签名里的额外参数按 URL kwargs 传入；query/body 参数用 `@ai_tool(parameters=...)` 或 `serializer=...` 声明。返回流式或文件 Response 的 View 不能作为工具结果。
+- DRF 标准 `update` / `partial_update` / `destroy` 自动带目标记录基线 guard；自定义 `@action` 的并发保护需要通过 `@ai_tool(guard=...)` 显式提供。

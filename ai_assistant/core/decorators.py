@@ -5,8 +5,9 @@
         def switch_status(self, request):
             ...
 
-**这个装饰器只用在 ModelAdmin 的方法上**，产出的工具属于 admin 面
-（只有能登录后台的人能用）。
+可用于 ModelAdmin 方法、普通业务函数，以及经 ``register_drf_view()``
+显式注册的 DRF View 方法。ModelAdmin 方法属于 admin 面；DRF 方法的
+可用范围由 ``register_drf_view(..., surface=...)`` 决定。
 
 业务功能不用装饰器，用 ``register_tool(...)`` 注册普通函数，见
 ``ai_assistant/core/toolbox.py``。
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+import inspect
 from typing import Any, Callable
 
 
@@ -58,6 +60,30 @@ class AIToolMeta:
     name: str | None = None
     enabled: bool = True
     guard: Any = None
+    serializer: Any = None
+    parameters_provided: bool = False
+    module: str = "业务功能"
+    data_target: str = ""
+    view: str = ""
+    labels: dict[str, str] = field(default_factory=dict)
+    check: Any = None
+
+
+def _looks_like_drf_method(func: Callable) -> bool:
+    """DRF 的 APIView 方法签名是 ``def get(self, request, ...)``。
+
+    这类方法由 ``contrib.drf.register_drf_view`` 注册；不能像普通业务函数
+    一样立即调用 ``func(user, **data)``，否则会把 ``self`` 错当成用户。
+    """
+    try:
+        params = list(inspect.signature(func).parameters.values())
+    except (TypeError, ValueError):
+        return False
+    return (
+        len(params) >= 2
+        and params[0].name in {"self", "cls"}
+        and params[1].name == "request"
+    )
 
 
 def ai_tool(
@@ -85,7 +111,7 @@ def ai_tool(
     """
 
     def decorator(func: Callable) -> Callable:
-        if enabled and "app" in surface:
+        if enabled and "app" in surface and not _looks_like_drf_method(func):
             _register_as_tool(
                 func,
                 name=name,
@@ -104,17 +130,29 @@ def ai_tool(
                 parameters=parameters,
                 guard=guard,
             )
+        meta_parameters = parameters
+        if meta_parameters is None and serializer is not None:
+            from .drf_schema import serializer_to_schema
+
+            meta_parameters = serializer_to_schema(serializer)
         func.__ai_tool__ = AIToolMeta(
             kind=ToolKind(kind),
             title=title or getattr(func, "short_description", None) or func.__name__,
             description=description or (func.__doc__ or "").strip(),
-            parameters=parameters
+            parameters=meta_parameters
             or {"type": "object", "properties": {}, "additionalProperties": False},
             risk=RiskLevel(risk),
             confirm=confirm,
             name=name,
             enabled=enabled,
             guard=guard,
+            serializer=serializer,
+            parameters_provided=parameters is not None or serializer is not None,
+            module=module,
+            data_target=data_target,
+            view=view,
+            labels=labels or {},
+            check=check,
         )
         return func
 
@@ -124,7 +162,6 @@ def ai_tool(
 # ---------------------------------------------------------------------------
 # 函数式用法：写普通 Python 函数 + @ai_tool，自动注册成业务能力
 # ---------------------------------------------------------------------------
-import inspect
 import typing
 
 _TYPES = {

@@ -1,5 +1,12 @@
 # 更新日志
 
+## 0.2.9
+
+- 新增 `ai_assistant.contrib.drf`：显式注册 DRF `APIView`、`GenericAPIView`、`ViewSet`、`GenericViewSet`、`ModelViewSet`。
+- `ModelViewSet` 等自动生成标准 CRUD 工具（受 `http_method_names` 限制）；`@action` 与 APIView 的 `get/post/...` 方法可用 `@ai_tool` 标注。
+- 复用 DRF `permission_classes`、对象级权限、Serializer Schema/校验、`get_queryset()` 与 `Response`；写操作接入 PendingAction、确认、Action Guard 和审计。
+- 标准 update / partial_update / destroy 自动带上目标记录基线 guard；`APIView` 的 `@ai_tool` 方法不会像普通函数一样被误注册。
+
 ## 0.2.8
 
 - `ToolSpec` 构造时强制校验 `description` 必须是字符串；传错类型会立即抛出带工具名的 `TypeError`，避免到模型请求时才出现 400。
