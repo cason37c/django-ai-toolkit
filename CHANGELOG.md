@@ -1,5 +1,9 @@
 # 更新日志
 
+## 0.2.10
+
+- DRF 适配器在调用 APIView 方法时复用 `handle_exception()`，让业务异常继续映射为原来的 HTTP 响应（如 demo 的 `ChangeConflict` → 409、`ChangeForbidden` → 403）。
+
 ## 0.2.9
 
 - 新增 `ai_assistant.contrib.drf`：显式注册 DRF `APIView`、`GenericAPIView`、`ViewSet`、`GenericViewSet`、`ModelViewSet`。

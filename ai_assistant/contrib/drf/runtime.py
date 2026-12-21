@@ -218,4 +218,13 @@ def invoke_view(
                 "detail": json_safe(exc.detail),
             },
         }
+    except Exception as exc:
+        # APIView.dispatch 会把业务异常交给 handle_exception；AI 调用直接走
+        # 方法时也要复用这层映射（例如 demo 的 ChangeConflict -> 409）。
+        handler = getattr(view, "handle_exception", None)
+        if handler is not None:
+            handled = handler(exc)
+            if isinstance(handled, Response):
+                return _response_payload(handled)
+        raise
     return _response_payload(result)

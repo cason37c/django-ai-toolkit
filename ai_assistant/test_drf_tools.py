@@ -80,6 +80,25 @@ class GenericEchoView(GenericAPIView):
         return Response(self.get_serializer(obj).data)
 
 
+class BusinessConflictAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @ai_tool(
+        kind=ToolKind.ACTION,
+        title="业务冲突",
+        description="测试 APIView 的 handle_exception 映射。",
+        surface=("app",),
+        confirm=False,
+    )
+    def post(self, request):
+        raise LookupError("状态已变化")
+
+    def handle_exception(self, exc):
+        if isinstance(exc, LookupError):
+            return Response({"detail": "业务状态冲突"}, status=409)
+        return super().handle_exception(exc)
+
+
 class SerializerAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -136,6 +155,7 @@ class DrfAdapterTests(TestCase):
         register_drf_view(EchoAPIView, surface=("app",), name_prefix="drf_echo")
         register_drf_view(UndecoratedAPIView, surface=("app",), name_prefix="drf_secret")
         register_drf_view(GenericEchoView, surface=("app",), name_prefix="drf_generic")
+        register_drf_view(BusinessConflictAPIView, surface=("app",), name_prefix="drf_conflict")
         register_drf_view(SerializerAPIView, surface=("app",), name_prefix="drf_serializer")
         register_drf_view(UserViewSet, surface=("app",), name_prefix="drf_user")
         register_drf_view(SelfOnlyUserViewSet, surface=("app",), name_prefix="drf_self")
@@ -190,6 +210,13 @@ class DrfAdapterTests(TestCase):
         result = self._execute("drf_serializer_get", {"pk": 3, "q": "abc"})
         self.assertTrue(result.ok, result.payload)
         self.assertEqual(result.payload["data"], {"pk": 3, "q": "abc"})
+
+    def test_api_view_handle_exception_is_reused(self):
+        result = self._execute("drf_conflict_post", {})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.payload["error"]["code"], "http_error")
+        self.assertEqual(result.payload["error"]["status"], 409)
+        self.assertIn("业务状态冲突", result.payload["error"]["message"])
 
     def test_model_viewset_generates_crud_and_reuses_serializer_schema(self):
         names = {spec.name for spec in build_tools(build_request(self.user), "app")}
