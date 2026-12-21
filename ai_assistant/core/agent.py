@@ -22,7 +22,7 @@ from .discovery import META_TOOL_NAMES, drain_activated, set_pool
 from .llm import LLMError, LLMNotConfigured, stream_chat
 from .log import current_trace, get_logger, log_event
 from ..models import Conversation, Message, PendingAction
-from .registry import group_by_module, render_catalog_text
+from .registry import group_by_module, parameter_fields, render_catalog_text
 
 logger = logging.getLogger(__name__)
 log = get_logger("agent")
@@ -443,16 +443,6 @@ def _relay_stream(messages, tools) -> Generator[dict, None, dict]:
         return stop.value or {}
 
 
-def _param_labels(spec) -> list[dict]:
-    """参数的中文标签，供确认卡片展示。"""
-    properties = (spec.parameters or {}).get("properties") or {}
-    labels = []
-    for key, value in properties.items():
-        title = (value or {}).get("title") or key
-        labels.append({"key": key, "label": title})
-    return labels
-
-
 def _handle_tool_calls(
     conversation: Conversation,
     user,
@@ -497,8 +487,14 @@ def _handle_tool_calls(
             confirm=spec.confirm,
             arg_keys=sorted(args.keys()),
         )
-        yield ev("tool_start", {"name": name, "title": spec.title, "kind": spec.kind.value,
-                                "args": args, "call_id": call_id})
+        yield ev("tool_start", {
+            "name": name,
+            "title": spec.title,
+            "kind": spec.kind.value,
+            "args": args,
+            "fields": parameter_fields(spec),
+            "call_id": call_id,
+        })
 
         if spec.kind.value == "action" and spec.confirm:
             deferred = [
@@ -544,7 +540,7 @@ def _handle_tool_calls(
                 "tool_name": name,
                 "title": spec.title,
                 "args": args,
-                "fields": _param_labels(spec),
+                "fields": parameter_fields(spec),
                 "risk": spec.risk.value,
                 "expires_at": pending.expires_at.isoformat(),
             }

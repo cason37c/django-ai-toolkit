@@ -65,6 +65,7 @@ export function useChat(cfg) {
           title: data.title,
           kind: data.kind,
           args: data.args || {},
+          fields: data.fields || [],
           status: 'running',
           summary: '',
         })

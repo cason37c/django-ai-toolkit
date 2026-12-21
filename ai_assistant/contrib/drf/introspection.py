@@ -89,6 +89,18 @@ def _model_from_view(view_class):
     return getattr(getattr(serializer, "Meta", None), "model", None)
 
 
+def _model_from_data_target(value):
+    """APIView 没有 queryset 时，允许用 ``data_target`` 声明业务对象。"""
+    if not value or "." not in str(value):
+        return None
+    try:
+        from django.apps import apps
+
+        return apps.get_model(str(value))
+    except Exception:
+        return None
+
+
 def _noun(view_class, model) -> str:
     if model is not None:
         return str(model._meta.verbose_name)
@@ -124,13 +136,59 @@ def _pk_type(model, lookup_field: str) -> str:
     return "string"
 
 
+def _field_for_path(model, name: str, lookup_field: str | None = None):
+    if model is None:
+        return None
+    candidate = lookup_field or name
+    try:
+        if candidate in {"pk", model._meta.pk.name} or name in {"pk", model._meta.pk.name}:
+            return model._meta.pk
+        return model._meta.get_field(candidate)
+    except Exception:
+        return None
+
+
+def _path_label(model, name: str, lookup_field: str | None = None) -> tuple[str, str]:
+    """路径参数的中文标题。不要把内部 URL kwarg（pk / change_id）直接给用户。"""
+    field = _field_for_path(model, name, lookup_field)
+    if field is not None and model is not None:
+        model_label = str(model._meta.verbose_name)
+        if field.primary_key:
+            title = f"{model_label}编号"
+        else:
+            field_label = str(getattr(field, "verbose_name", "") or "")
+            if not field_label or field_label == "ID":
+                field_label = str(field.name)
+            title = field_label if model_label in field_label else f"{model_label}{field_label}"
+        return title, f"要操作的{title}"
+    if name in {"pk", "id"}:
+        return "记录编号", "目标记录的编号"
+    return name, "URL 路径参数"
+
+
+def _field_label(model, name: str) -> str:
+    """过滤字段等普通模型字段的短标签。"""
+    if model is None:
+        return name
+    try:
+        field = model._meta.pk if name in {"pk", model._meta.pk.name} else model._meta.get_field(name)
+        if field.primary_key:
+            return f"{model._meta.verbose_name}编号"
+        label = str(getattr(field, "verbose_name", "") or "")
+        return label if label and label != "ID" else name
+    except Exception:
+        return name
+
+
 def _path_schema(model, lookup_kwarg: str, lookup_field: str) -> dict[str, Any]:
+    title, description = _path_label(model, lookup_kwarg, lookup_field)
     return {
         "type": "object",
         "properties": {
             lookup_kwarg: {
                 "type": _pk_type(model, lookup_field),
-                "description": "目标记录标识",
+                "title": title,
+                "description": description,
             }
         },
         "required": [lookup_kwarg],
@@ -161,7 +219,15 @@ def _annotation_types(func) -> dict[str, str]:
     return {name: _TYPE_MAP.get(annotation, "string") for name, annotation in hints.items()}
 
 
-def _add_path_properties(schema, path_names, *, func=None, model=None, lookup_field=None):
+def _add_path_properties(
+    schema,
+    path_names,
+    *,
+    func=None,
+    model=None,
+    lookup_kwarg=None,
+    lookup_field=None,
+):
     result = copy.deepcopy(schema) if schema else {"type": "object", "properties": {}}
     result.setdefault("type", "object")
     props = result.setdefault("properties", {})
@@ -171,18 +237,34 @@ def _add_path_properties(schema, path_names, *, func=None, model=None, lookup_fi
         result["required"] = required
     annotations = _annotation_types(func) if func is not None else {}
     for name in path_names:
-        if name == lookup_field and model is not None:
-            field_type = _pk_type(model, lookup_field)
-            if name in props:
-                props[name]["type"] = field_type
-            else:
-                props[name] = {"type": field_type, "description": "URL 路径参数"}
-        elif name not in props:
+        field_name = lookup_field if lookup_kwarg is not None and name == lookup_kwarg else None
+        title, description = _path_label(model, name, field_name)
+        model_field = _field_for_path(model, name, field_name)
+        if name not in props:
             field_type = annotations.get(name, "string")
-            props[name] = {"type": field_type, "description": "URL 路径参数"}
+            if model_field is not None:
+                field_type = _pk_type(model, model_field.name)
+            props[name] = {"type": field_type}
+        prop = props[name]
+        if model_field is not None and model_field.primary_key:
+            prop["type"] = _pk_type(model, model_field.name)
+        if not prop.get("title") or prop.get("title") == name:
+            prop["title"] = title
+        if not prop.get("description") or prop.get("description") in {"URL 路径参数", "目标记录标识"}:
+            prop["description"] = description
         if name not in required:
             required.append(name)
     return result
+
+
+def _apply_explicit_labels(schema, meta) -> None:
+    """@ai_tool(labels={...}) 覆盖确认卡片和工具详情里的字段名。"""
+    labels = dict(getattr(meta, "labels", {}) or {})
+    properties = schema.get("properties") or {}
+    for key, label in labels.items():
+        prop = properties.get(key)
+        if isinstance(prop, dict) and label:
+            prop["title"] = str(label)
 
 
 def _serializer_class(view_class, action: str):
@@ -210,11 +292,12 @@ def _serializer_schema(view_class, action: str):
 
 
 def _list_schema(view_class) -> dict[str, Any]:
+    model = _model_from_view(view_class)
     properties: dict[str, Any] = {
-        "search": {"type": "string", "description": "DRF SearchFilter 关键词"},
-        "ordering": {"type": "string", "description": "DRF OrderingFilter 排序字段"},
-        "page": {"type": "integer", "minimum": 1, "description": "页码（取决于 DRF 分页配置）"},
-        "page_size": {"type": "integer", "minimum": 1, "description": "每页数量（取决于 DRF 分页配置）"},
+        "search": {"type": "string", "title": "搜索关键词", "description": "DRF SearchFilter 关键词"},
+        "ordering": {"type": "string", "title": "排序方式", "description": "DRF OrderingFilter 排序字段"},
+        "page": {"type": "integer", "title": "页码", "minimum": 1, "description": "页码（取决于 DRF 分页配置）"},
+        "page_size": {"type": "integer", "title": "每页数量", "minimum": 1, "description": "每页数量（取决于 DRF 分页配置）"},
     }
     filters = getattr(view_class, "filterset_fields", None) or getattr(view_class, "filter_fields", None)
     if isinstance(filters, dict):
@@ -224,7 +307,8 @@ def _list_schema(view_class) -> dict[str, Any]:
     else:
         names = ()
     for name in names:
-        properties.setdefault(str(name), {"description": f"DRF 过滤字段：{name}"})
+        label = _field_label(model, str(name))
+        properties.setdefault(str(name), {"title": label, "description": f"按{label}筛选"})
     return {
         "type": "object",
         "properties": properties,
@@ -315,8 +399,10 @@ def _build_standard_spec(
             body_schema,
             [lookup_kwarg],
             model=model,
+            lookup_kwarg=lookup_kwarg,
             lookup_field=lookup_field,
         )
+    _apply_explicit_labels(parameters, meta)
 
     handler = DRFViewHandler(
         view_class,
@@ -408,13 +494,16 @@ def _build_custom_spec(
             path_names.append(name)
 
     schema = copy.deepcopy(meta.parameters) if meta.parameters_provided else _schema_from_signature(func)
+    path_model = model or _model_from_data_target(meta.data_target)
     schema = _add_path_properties(
         schema,
         path_names,
         func=func,
-        model=model,
+        model=path_model,
+        lookup_kwarg=lookup_kwarg if is_detail else None,
         lookup_field=lookup_field if is_detail else None,
     )
+    _apply_explicit_labels(schema, meta)
 
     kind = meta.kind
     if kind is ToolKind.QUERY and http_method not in SAFE_METHODS:

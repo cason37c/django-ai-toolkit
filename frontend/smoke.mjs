@@ -84,7 +84,7 @@ globalThis.fetch = window.fetch = async (url, options = {}) => {
     'event: meta\ndata: {"conversation_id":1,"model":"deepseek-chat"}\n\n',
     'event: token\ndata: {"text":"我先查一下这个用户。"}\n\n',
     'event: token\ndata: {"text":"\\n- 用户名是 **zhangsan**\\n- 属于 `运维组`"}\n\n',
-    'event: tool_start\ndata: {"call_id":"c1","name":"auth_user_get","title":"查看用户详情","kind":"query","args":{"id":1}}\n\n',
+    'event: tool_start\ndata: {"call_id":"c1","name":"auth_user_get","title":"查看用户详情","kind":"query","args":{"id":1},"fields":[{"key":"id","label":"用户 ID"}]}\n\n',
     'event: tool_result\ndata: {"call_id":"c1","name":"auth_user_get","title":"查看用户详情","ok":true,"latency_ms":12,"summary":"张三","ui":{"type":"entity.detail","props":{"title":"张三","subtitle":"用户","fields":[{"key":"username","label":"用户名","value":"zhangsan"},{"key":"is_staff","label":"工作人员状态","value":"是"}],"admin_url":"/admin/auth/user/1/change/"}}}\n\n',
     'event: tool_start\ndata: {"call_id":"c2","name":"auth_user_update","title":"修改用户","kind":"action","args":{"id":1}}\n\n',
     'event: action_proposal\ndata: {"action_id":7,"call_id":"c2","tool_name":"auth_user_update","title":"修改用户","args":{"id":1,"first_name":"张三"},"fields":[{"key":"id","label":"用户 ID"},{"key":"first_name","label":"名字"}],"risk":"medium","expires_at":"2026-01-01T00:00:00Z"}\n\n',
@@ -131,6 +131,11 @@ assert(document.querySelector('.aia-text code'), '行内代码渲染成 code')
 assert(text.includes('用户名'), '卡片渲染了字段标签')
 assert(text.includes('zhangsan'), '卡片渲染了字段值')
 assert(text.includes('在后台打开'), '卡片带后台跳转链接')
+document.querySelector('.aia-tool__row').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+await sleep(20)
+const expandedTool = document.querySelector('.aia-tool').textContent
+assert(expandedTool.includes('用户 ID'), '展开工具调用时用中文参数标签')
+assert(!expandedTool.includes('"id"'), '展开工具调用不显示原始 JSON 键')
 assert(document.querySelector('.aia-action'), '写操作确认卡片已渲染')
 assert(text.includes('修改用户'), '确认卡片标题正确')
 assert(document.querySelector('.aia-action').textContent.includes('张三'), '确认卡片展示了参数')

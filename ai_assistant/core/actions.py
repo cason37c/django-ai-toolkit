@@ -16,6 +16,7 @@ from .errors import ToolError
 from .executor import ToolContext, build_request, execute
 from .log import get_logger, log_event, reset_source, set_source
 from .providers import find_tool
+from .registry import parameter_fields
 
 log = get_logger("actions")
 
@@ -32,16 +33,13 @@ class ActionDecision:
 
 
 def _action_payload(action: PendingAction, spec) -> dict:
-    labels: list[dict] = []
-    for key, value in (getattr(spec, "parameters", {}) or {}).get("properties", {}).items():
-        labels.append({"key": key, "label": (value or {}).get("title") or key})
     return {
         "action_id": action.id,
         "call_id": action.tool_call_id,
         "tool_name": action.tool_name,
         "title": action.title,
         "args": action.args,
-        "fields": labels,
+        "fields": parameter_fields(spec),
         "risk": action.risk,
         "expires_at": action.expires_at.isoformat(),
         "rebased": True,

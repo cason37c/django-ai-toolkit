@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.2.11
+
+- 修复 AI 助手向用户直接展示 `pk` 等内部参数名的问题：DRF 路径参数按 `data_target` / 模型生成中文标题（如「变更单编号」），Serializer 字段补齐 `title`，`@ai_tool(labels=...)` 可覆盖显示名。
+- `tool_start` / `action_proposal` 统一使用中文参数标签；面板展开工具详情不再显示原始 JSON 参数键，改为「标签 + 值」；确认卡片提示改为面向用户的文案。
+- 工具结果和写操作确认的底层仍保留原始参数键，模型调用和审计不受影响。
+
 ## 0.2.10
 
 - DRF 适配器在调用 APIView 方法时复用 `handle_exception()`，让业务异常继续映射为原来的 HTTP 响应（如 demo 的 `ChangeConflict` → 409、`ChangeForbidden` → 403）。

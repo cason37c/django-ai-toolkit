@@ -12,7 +12,7 @@ const decided = ref(false)
 const labelMap = computed(() => {
   const map = {}
   for (const field of props.action.fields || []) {
-    map[field.key] = field.label
+    map[field.key] = field.label || field.key
   }
   return map
 })
@@ -49,8 +49,8 @@ function choose(approved) {
       <span class="aia-action__badge">{{ riskLabel }}</span>
       <strong>{{ action.title }}</strong>
     </div>
-    <p class="aia-action__hint">确认后才会真正执行，参数如下：</p>
-    <table class="aia-action__args">
+    <p class="aia-action__hint">请核对要执行的操作，确认后才会真正执行：</p>
+    <table v-if="rows.length" class="aia-action__args">
       <tbody>
         <tr v-for="[label, value] in rows" :key="label">
           <th>{{ label }}</th>

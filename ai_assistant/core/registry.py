@@ -70,6 +70,30 @@ class ToolSpec:
         return isinstance(other, ToolSpec) and other.name == self.name
 
 
+_GENERIC_PARAM_TITLES = {"pk": "记录编号", "id": "记录编号"}
+
+
+def parameter_fields(spec: ToolSpec) -> list[dict[str, str]]:
+    """返回确认卡片和工具详情使用的人类可读参数标签。
+
+    Schema 的 ``title`` 优先；DRF 适配器会按模型/Serializer 写入业务标题。
+    显式传 ``ToolSpec.labels`` 可覆盖。只有极少数没有 title 的通用键会使用
+    内置中文兜底，绝不把 ``pk`` 这类内部键原样展示为字段名。
+    """
+    properties = (getattr(spec, "parameters", {}) or {}).get("properties") or {}
+    explicit = getattr(spec, "labels", {}) or {}
+    fields: list[dict[str, str]] = []
+    for key, value in properties.items():
+        meta = value if isinstance(value, dict) else {}
+        title = explicit.get(key) or meta.get("title") or _GENERIC_PARAM_TITLES.get(key, key)
+        entry = {"key": key, "label": str(title)}
+        description = meta.get("description")
+        if description:
+            entry["description"] = str(description)
+        fields.append(entry)
+    return fields
+
+
 def should_confirm(kind: ToolKind, risk: RiskLevel, explicit: bool | None) -> bool:
     """按全局策略决定这个工具执行前要不要用户确认。"""
     if kind is ToolKind.QUERY:

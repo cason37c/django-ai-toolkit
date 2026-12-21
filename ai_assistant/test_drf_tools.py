@@ -113,6 +113,20 @@ class SerializerAPIView(APIView):
         return Response({"pk": pk, "q": request.query_params.get("q")})
 
 
+class UserTargetAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @ai_tool(
+        kind=ToolKind.ACTION,
+        title="演示业务对象编号",
+        description="测试仅声明 data_target 时也能推导业务对象的中文编号标签。",
+        surface=("app",),
+        data_target="auth.user",
+    )
+    def post(self, request, pk: int):
+        return Response({"pk": pk})
+
+
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
     serializer_class = UserSerializer
@@ -157,6 +171,7 @@ class DrfAdapterTests(TestCase):
         register_drf_view(GenericEchoView, surface=("app",), name_prefix="drf_generic")
         register_drf_view(BusinessConflictAPIView, surface=("app",), name_prefix="drf_conflict")
         register_drf_view(SerializerAPIView, surface=("app",), name_prefix="drf_serializer")
+        register_drf_view(UserTargetAPIView, surface=("app",), name_prefix="drf_target")
         register_drf_view(UserViewSet, surface=("app",), name_prefix="drf_user")
         register_drf_view(SelfOnlyUserViewSet, surface=("app",), name_prefix="drf_self")
         register_drf_view(GetOnlyUserViewSet, surface=("app",), name_prefix="drf_getonly")
@@ -217,6 +232,24 @@ class DrfAdapterTests(TestCase):
         self.assertEqual(result.payload["error"]["code"], "http_error")
         self.assertEqual(result.payload["error"]["status"], 409)
         self.assertIn("业务状态冲突", result.payload["error"]["message"])
+
+    def test_path_parameters_have_user_facing_titles_not_raw_pk(self):
+        from ai_assistant.core.registry import parameter_fields
+
+        for name in (
+            "drf_user_retrieve",
+            "drf_user_partial_update",
+            "drf_user_destroy",
+            "drf_user_deactivate",
+        ):
+            schema = self._tool(name).parameters
+            self.assertEqual(schema["properties"]["pk"]["title"], "用户编号", name)
+            self.assertNotIn("pk", [field["label"] for field in parameter_fields(self._tool(name))])
+
+        fields = {field["key"]: field for field in parameter_fields(self._tool("drf_user_destroy"))}
+        self.assertEqual(fields["pk"]["label"], "用户编号")
+        self.assertEqual(self._tool("drf_serializer_get").parameters["properties"]["pk"]["title"], "记录编号")
+        self.assertEqual(self._tool("drf_target_post").parameters["properties"]["pk"]["title"], "用户编号")
 
     def test_model_viewset_generates_crud_and_reuses_serializer_schema(self):
         names = {spec.name for spec in build_tools(build_request(self.user), "app")}

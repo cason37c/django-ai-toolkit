@@ -24,6 +24,25 @@ const meta = computed(() => {
 function toggleArgs(tool) {
   tool.expanded = !tool.expanded
 }
+
+function fieldLabel(tool, key) {
+  const field = (tool.fields || []).find((item) => item.key === key)
+  return field?.label || key
+}
+
+function formatValue(value) {
+  if (value === null || value === undefined || value === '') return '（空）'
+  if (typeof value === 'object') return JSON.stringify(value, null, 2)
+  return String(value)
+}
+
+function argRows(tool) {
+  return Object.entries(tool.args || {}).map(([key, value]) => ({
+    key,
+    label: fieldLabel(tool, key),
+    value: formatValue(value),
+  }))
+}
 </script>
 
 <template>
@@ -44,7 +63,13 @@ function toggleArgs(tool) {
           <span class="aia-tool__summary">{{ tool.summary || '执行中…' }}</span>
           <span v-if="tool.latencyMs" class="aia-tool__ms">{{ tool.latencyMs }}ms</span>
         </div>
-        <pre v-if="tool.expanded" class="aia-tool__args">{{ JSON.stringify(tool.args || {}, null, 2) }}</pre>
+        <div v-if="tool.expanded" class="aia-tool__args">
+          <div v-for="arg in argRows(tool)" :key="arg.key" class="aia-tool__arg">
+            <span class="aia-tool__arg-label">{{ arg.label }}</span>
+            <span class="aia-tool__arg-value">{{ arg.value }}</span>
+          </div>
+          <span v-if="!argRows(tool).length">这次调用没有额外参数</span>
+        </div>
       </div>
 
       <template v-for="(ui, index) in message.uis" :key="index">

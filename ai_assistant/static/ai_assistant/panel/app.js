@@ -7,7 +7,10 @@
 
 const _hoisted_1$8 = { class: "aia-action__head" };
 const _hoisted_2$7 = { class: "aia-action__badge" };
-const _hoisted_3$7 = { class: "aia-action__args" };
+const _hoisted_3$7 = {
+  key: 0,
+  class: "aia-action__args"
+};
 const _hoisted_4$7 = { class: "aia-action__buttons" };
 const _hoisted_5$6 = ["disabled"];
 const _hoisted_6$4 = ["disabled"];
@@ -30,7 +33,7 @@ const decided = tk(false);
 const labelMap = iK(() => {
   const map = {};
   for (const field of props.action.fields || []) {
-    map[field.key] = field.label;
+    map[field.key] = field.label || field.key;
   }
   return map
 });
@@ -68,19 +71,21 @@ return (_ctx, _cache) => {
       ih("span", _hoisted_2$7, eu(riskLabel.value), 1 /* TEXT */),
       ih("strong", null, eu(__props.action.title), 1 /* TEXT */)
     ]),
-    _cache[2] || (_cache[2] = ih("p", { class: "aia-action__hint" }, "确认后才会真正执行，参数如下：", -1 /* CACHED */)),
-    ih("table", _hoisted_3$7, [
-      ih("tbody", null, [
-        (ie(true), io(r8, null, lD(rows.value, ([label, value]) => {
-          return (ie(), io("tr", { key: label }, [
-            ih("th", null, eu(label), 1 /* TEXT */),
-            ih("td", null, [
-              ih("pre", null, eu(formatValue(value)), 1 /* TEXT */)
-            ])
-          ]))
-        }), 128 /* KEYED_FRAGMENT */))
-      ])
-    ]),
+    _cache[2] || (_cache[2] = ih("p", { class: "aia-action__hint" }, "请核对要执行的操作，确认后才会真正执行：", -1 /* CACHED */)),
+    (rows.value.length)
+      ? (ie(), io("table", _hoisted_3$7, [
+          ih("tbody", null, [
+            (ie(true), io(r8, null, lD(rows.value, ([label, value]) => {
+              return (ie(), io("tr", { key: label }, [
+                ih("th", null, eu(label), 1 /* TEXT */),
+                ih("td", null, [
+                  ih("pre", null, eu(formatValue(value)), 1 /* TEXT */)
+                ])
+              ]))
+            }), 128 /* KEYED_FRAGMENT */))
+          ])
+        ]))
+      : ib("v-if", true),
     ih("div", _hoisted_4$7, [
       ih("button", {
         class: "aia-btn aia-btn--primary",
@@ -577,16 +582,19 @@ const _hoisted_7$1 = {
   key: 0,
   class: "aia-tool__args"
 };
-const _hoisted_8$1 = ["innerHTML"];
-const _hoisted_9$1 = {
+const _hoisted_8$1 = { class: "aia-tool__arg-label" };
+const _hoisted_9$1 = { class: "aia-tool__arg-value" };
+const _hoisted_10$1 = { key: 0 };
+const _hoisted_11$1 = ["innerHTML"];
+const _hoisted_12$1 = {
   key: 1,
   class: "aia-cursor"
 };
-const _hoisted_10$1 = {
+const _hoisted_13$1 = {
   key: 4,
   class: "aia-inline-error"
 };
-const _hoisted_11$1 = {
+const _hoisted_14$1 = {
   key: 5,
   class: "aia-msg__meta"
 };
@@ -617,6 +625,25 @@ function toggleArgs(tool) {
   tool.expanded = !tool.expanded;
 }
 
+function fieldLabel(tool, key) {
+  const field = (tool.fields || []).find((item) => item.key === key);
+  return field?.label || key
+}
+
+function formatValue(value) {
+  if (value === null || value === undefined || value === '') return '（空）'
+  if (typeof value === 'object') return JSON.stringify(value, null, 2)
+  return String(value)
+}
+
+function argRows(tool) {
+  return Object.entries(tool.args || {}).map(([key, value]) => ({
+    key,
+    label: fieldLabel(tool, key),
+    value: formatValue(value),
+  }))
+}
+
 return (_ctx, _cache) => {
   return (ie(), io("div", {
     class: Y(['aia-msg', `aia-msg--${__props.message.role}`])
@@ -643,7 +670,20 @@ return (_ctx, _cache) => {
                   : ib("v-if", true)
               ], 8 /* PROPS */, _hoisted_3$1),
               (tool.expanded)
-                ? (ie(), io("pre", _hoisted_7$1, eu(JSON.stringify(tool.args || {}, null, 2)), 1 /* TEXT */))
+                ? (ie(), io("div", _hoisted_7$1, [
+                    (ie(true), io(r8, null, lD(argRows(tool), (arg) => {
+                      return (ie(), io("div", {
+                        key: arg.key,
+                        class: "aia-tool__arg"
+                      }, [
+                        ih("span", _hoisted_8$1, eu(arg.label), 1 /* TEXT */),
+                        ih("span", _hoisted_9$1, eu(arg.value), 1 /* TEXT */)
+                      ]))
+                    }), 128 /* KEYED_FRAGMENT */)),
+                    (!argRows(tool).length)
+                      ? (ie(), io("span", _hoisted_10$1, "这次调用没有额外参数"))
+                      : ib("v-if", true)
+                  ]))
                 : ib("v-if", true)
             ], 2 /* CLASS */))
           }), 128 /* KEYED_FRAGMENT */)),
@@ -665,10 +705,10 @@ return (_ctx, _cache) => {
                 key: 0,
                 class: "aia-text",
                 innerHTML: rendered.value
-              }, null, 8 /* PROPS */, _hoisted_8$1))
+              }, null, 8 /* PROPS */, _hoisted_11$1))
             : ib("v-if", true),
           (__props.message.streaming)
-            ? (ie(), io("span", _hoisted_9$1))
+            ? (ie(), io("span", _hoisted_12$1))
             : ib("v-if", true),
           (__props.message.capabilities && __props.message.capabilities.length)
             ? (ie(), is(CapabilityCard, {
@@ -686,10 +726,10 @@ return (_ctx, _cache) => {
               }, null, 8 /* PROPS */, ["action", "disabled"]))
             : ib("v-if", true),
           (__props.message.error)
-            ? (ie(), io("div", _hoisted_10$1, eu(__props.message.error), 1 /* TEXT */))
+            ? (ie(), io("div", _hoisted_13$1, eu(__props.message.error), 1 /* TEXT */))
             : ib("v-if", true),
           (meta.value)
-            ? (ie(), io("div", _hoisted_11$1, eu(meta.value), 1 /* TEXT */))
+            ? (ie(), io("div", _hoisted_14$1, eu(meta.value), 1 /* TEXT */))
             : ib("v-if", true)
         ]))
   ], 2 /* CLASS */))
@@ -887,6 +927,7 @@ function useChat(cfg) {
           title: data.title,
           kind: data.kind,
           args: data.args || {},
+          fields: data.fields || [],
           status: 'running',
           summary: '',
         });

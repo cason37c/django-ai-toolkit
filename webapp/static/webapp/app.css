@@ -807,6 +807,29 @@ html[data-theme="dark"] .aia-shell {
   word-break: break-all;
 }
 
+.aia-tool__arg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.aia-tool__arg + .aia-tool__arg {
+  margin-top: 2px;
+}
+
+.aia-tool__arg-label {
+  flex: 0 0 auto;
+  min-width: 76px;
+  color: #6b7280;
+}
+
+.aia-tool__arg-value {
+  min-width: 0;
+  color: #374151;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .aia-msg__meta {
   margin-top: 8px;
   font-size: 11px;

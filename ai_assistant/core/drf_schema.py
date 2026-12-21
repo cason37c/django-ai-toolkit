@@ -60,7 +60,11 @@ def serializer_to_schema(serializer_class: type[serializers.Serializer]) -> dict
     for name, field in serializer.fields.items():
         if getattr(field, "read_only", False):
             continue
-        properties[name] = _field_schema(field)
+        field_schema = _field_schema(field)
+        if not field_schema.get("title"):
+            label = getattr(field, "label", None)
+            field_schema["title"] = str(label) if label else name
+        properties[name] = field_schema
         if getattr(field, "required", False):
             required.append(name)
 
