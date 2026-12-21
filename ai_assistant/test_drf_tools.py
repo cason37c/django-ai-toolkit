@@ -122,6 +122,8 @@ class UserTargetAPIView(APIView):
         description="测试仅声明 data_target 时也能推导业务对象的中文编号标签。",
         surface=("app",),
         data_target="auth.user",
+        labels={"username": "用户名", "first_name": "名字"},
+        preview_fields=("username", "first_name"),
     )
     def post(self, request, pk: int):
         return Response({"pk": pk})
@@ -250,6 +252,21 @@ class DrfAdapterTests(TestCase):
         self.assertEqual(fields["pk"]["label"], "用户编号")
         self.assertEqual(self._tool("drf_serializer_get").parameters["properties"]["pk"]["title"], "记录编号")
         self.assertEqual(self._tool("drf_target_post").parameters["properties"]["pk"]["title"], "用户编号")
+
+    def test_action_context_shows_target_record_and_readable_fields(self):
+        from ai_assistant.core.registry import action_context
+
+        User.objects.filter(pk=self.other.pk).update(first_name="Other")
+        spec = self._tool("drf_target_post")
+        context = action_context(spec, self.user, {"pk": self.other.pk})
+        self.assertIsNotNone(context)
+        self.assertEqual(context["title"], f"用户 #{self.other.pk}")
+        self.assertEqual(context["subtitle"], "drf_other")
+        fields = {field["key"]: field for field in context["fields"]}
+        self.assertEqual(fields["username"]["label"], "用户名")
+        self.assertEqual(fields["username"]["value"], "drf_other")
+        self.assertEqual(fields["first_name"]["label"], "名字")
+        self.assertEqual(fields["first_name"]["value"], "Other")
 
     def test_model_viewset_generates_crud_and_reuses_serializer_schema(self):
         names = {spec.name for spec in build_tools(build_request(self.user), "app")}

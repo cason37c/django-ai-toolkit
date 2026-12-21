@@ -9,11 +9,27 @@ const _hoisted_1$8 = { class: "aia-action__head" };
 const _hoisted_2$7 = { class: "aia-action__badge" };
 const _hoisted_3$7 = {
   key: 0,
+  class: "aia-action__context"
+};
+const _hoisted_4$7 = {
+  key: 0,
+  class: "aia-action__target"
+};
+const _hoisted_5$6 = {
+  key: 1,
+  class: "aia-action__subtitle"
+};
+const _hoisted_6$4 = {
+  key: 2,
+  class: "aia-action__args aia-action__context-fields"
+};
+const _hoisted_7$4 = {
+  key: 1,
   class: "aia-action__args"
 };
-const _hoisted_4$7 = { class: "aia-action__buttons" };
-const _hoisted_5$6 = ["disabled"];
-const _hoisted_6$4 = ["disabled"];
+const _hoisted_8$4 = { class: "aia-action__buttons" };
+const _hoisted_9$2 = ["disabled"];
+const _hoisted_10$2 = ["disabled"];
 
 
 var ActionCard = {
@@ -71,9 +87,35 @@ return (_ctx, _cache) => {
       ih("span", _hoisted_2$7, eu(riskLabel.value), 1 /* TEXT */),
       ih("strong", null, eu(__props.action.title), 1 /* TEXT */)
     ]),
+    (__props.action.context)
+      ? (ie(), io("div", _hoisted_3$7, [
+          (__props.action.context.title)
+            ? (ie(), io("div", _hoisted_4$7, eu(__props.action.context.title), 1 /* TEXT */))
+            : ib("v-if", true),
+          (__props.action.context.subtitle)
+            ? (ie(), io("div", _hoisted_5$6, eu(__props.action.context.subtitle), 1 /* TEXT */))
+            : ib("v-if", true),
+          (__props.action.context.fields && __props.action.context.fields.length)
+            ? (ie(), io("table", _hoisted_6$4, [
+                ih("tbody", null, [
+                  (ie(true), io(r8, null, lD(__props.action.context.fields, (field) => {
+                    return (ie(), io("tr", {
+                      key: field.key
+                    }, [
+                      ih("th", null, eu(field.label), 1 /* TEXT */),
+                      ih("td", null, [
+                        ih("pre", null, eu(formatValue(field.value)), 1 /* TEXT */)
+                      ])
+                    ]))
+                  }), 128 /* KEYED_FRAGMENT */))
+                ])
+              ]))
+            : ib("v-if", true)
+        ]))
+      : ib("v-if", true),
     _cache[2] || (_cache[2] = ih("p", { class: "aia-action__hint" }, "请核对要执行的操作，确认后才会真正执行：", -1 /* CACHED */)),
     (rows.value.length)
-      ? (ie(), io("table", _hoisted_3$7, [
+      ? (ie(), io("table", _hoisted_7$4, [
           ih("tbody", null, [
             (ie(true), io(r8, null, lD(rows.value, ([label, value]) => {
               return (ie(), io("tr", { key: label }, [
@@ -86,19 +128,19 @@ return (_ctx, _cache) => {
           ])
         ]))
       : ib("v-if", true),
-    ih("div", _hoisted_4$7, [
+    ih("div", _hoisted_8$4, [
       ih("button", {
         class: "aia-btn aia-btn--primary",
         type: "button",
         disabled: decided.value || __props.disabled,
         onClick: _cache[0] || (_cache[0] = $event => (choose(true)))
-      }, " 确认执行 ", 8 /* PROPS */, _hoisted_5$6),
+      }, " 确认执行 ", 8 /* PROPS */, _hoisted_9$2),
       ih("button", {
         class: "aia-btn",
         type: "button",
         disabled: decided.value || __props.disabled,
         onClick: _cache[1] || (_cache[1] = $event => (choose(false)))
-      }, " 取消 ", 8 /* PROPS */, _hoisted_6$4)
+      }, " 取消 ", 8 /* PROPS */, _hoisted_10$2)
     ])
   ], 2 /* CLASS */))
 }
@@ -951,6 +993,7 @@ function useChat(cfg) {
           toolName: data.tool_name,
           args: data.args || {},
           fields: data.fields || [],
+          context: data.context || null,
           risk: data.risk,
         };
         const tool = findTool(data.call_id);

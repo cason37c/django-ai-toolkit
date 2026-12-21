@@ -70,7 +70,7 @@ globalThis.fetch = window.fetch = async (url, options = {}) => {
     if (confirmCalls.length === 1) {
       return sseResponse([
         'event: token\ndata: {"text":"目标记录在等待确认期间发生了变化，已按最新数据重新生成确认，请检查后再次确认。"}\n\n',
-        'event: action_proposal\ndata: {"action_id":8,"call_id":"c2","tool_name":"auth_user_update","title":"修改用户","args":{"id":1,"first_name":"张三"},"fields":[{"key":"id","label":"用户 ID"},{"key":"first_name","label":"名字"}],"risk":"medium","expires_at":"2026-01-01T00:00:00Z","rebased":true}\n\n',
+        'event: action_proposal\ndata: {"action_id":8,"call_id":"c2","tool_name":"auth_user_update","title":"修改用户","args":{"id":1,"first_name":"张三"},"fields":[{"key":"id","label":"用户 ID"},{"key":"first_name","label":"名字"}],"context":{"title":"用户 #1","subtitle":"zhangsan","fields":[{"key":"username","label":"用户名","value":"zhangsan"}]},"risk":"medium","expires_at":"2026-01-01T00:00:00Z","rebased":true}\n\n',
         'event: done\ndata: {"conversation_id":1,"paused":true}\n\n',
       ])
     }
@@ -87,7 +87,7 @@ globalThis.fetch = window.fetch = async (url, options = {}) => {
     'event: tool_start\ndata: {"call_id":"c1","name":"auth_user_get","title":"查看用户详情","kind":"query","args":{"id":1},"fields":[{"key":"id","label":"用户 ID"}]}\n\n',
     'event: tool_result\ndata: {"call_id":"c1","name":"auth_user_get","title":"查看用户详情","ok":true,"latency_ms":12,"summary":"张三","ui":{"type":"entity.detail","props":{"title":"张三","subtitle":"用户","fields":[{"key":"username","label":"用户名","value":"zhangsan"},{"key":"is_staff","label":"工作人员状态","value":"是"}],"admin_url":"/admin/auth/user/1/change/"}}}\n\n',
     'event: tool_start\ndata: {"call_id":"c2","name":"auth_user_update","title":"修改用户","kind":"action","args":{"id":1}}\n\n',
-    'event: action_proposal\ndata: {"action_id":7,"call_id":"c2","tool_name":"auth_user_update","title":"修改用户","args":{"id":1,"first_name":"张三"},"fields":[{"key":"id","label":"用户 ID"},{"key":"first_name","label":"名字"}],"risk":"medium","expires_at":"2026-01-01T00:00:00Z"}\n\n',
+    'event: action_proposal\ndata: {"action_id":7,"call_id":"c2","tool_name":"auth_user_update","title":"修改用户","args":{"id":1,"first_name":"张三"},"fields":[{"key":"id","label":"用户 ID"},{"key":"first_name","label":"名字"}],"context":{"title":"用户 #1","subtitle":"zhangsan","fields":[{"key":"username","label":"用户名","value":"zhangsan"}]},"risk":"medium","expires_at":"2026-01-01T00:00:00Z"}\n\n',
     'event: done\ndata: {"conversation_id":1,"paused":true}\n\n',
   ])
 }
@@ -138,6 +138,8 @@ assert(expandedTool.includes('用户 ID'), '展开工具调用时用中文参数
 assert(!expandedTool.includes('"id"'), '展开工具调用不显示原始 JSON 键')
 assert(document.querySelector('.aia-action'), '写操作确认卡片已渲染')
 assert(text.includes('修改用户'), '确认卡片标题正确')
+assert(document.querySelector('.aia-action').textContent.includes('用户 #1'), '确认卡片展示业务对象标题')
+assert(document.querySelector('.aia-action').textContent.includes('用户名'), '确认卡片展示对象摘要字段')
 assert(document.querySelector('.aia-action').textContent.includes('张三'), '确认卡片展示了参数')
 assert(document.querySelector('.aia-action').textContent.includes('用户 ID'), '参数标签用中文（用户 ID 而非 id）')
 assert(!document.querySelector('.aia-action').textContent.includes('first_name'), '不显示原始字段名')

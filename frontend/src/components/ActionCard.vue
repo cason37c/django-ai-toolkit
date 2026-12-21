@@ -49,6 +49,18 @@ function choose(approved) {
       <span class="aia-action__badge">{{ riskLabel }}</span>
       <strong>{{ action.title }}</strong>
     </div>
+    <div v-if="action.context" class="aia-action__context">
+      <div v-if="action.context.title" class="aia-action__target">{{ action.context.title }}</div>
+      <div v-if="action.context.subtitle" class="aia-action__subtitle">{{ action.context.subtitle }}</div>
+      <table v-if="action.context.fields && action.context.fields.length" class="aia-action__args aia-action__context-fields">
+        <tbody>
+          <tr v-for="field in action.context.fields" :key="field.key">
+            <th>{{ field.label }}</th>
+            <td><pre>{{ formatValue(field.value) }}</pre></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p class="aia-action__hint">请核对要执行的操作，确认后才会真正执行：</p>
     <table v-if="rows.length" class="aia-action__args">
       <tbody>

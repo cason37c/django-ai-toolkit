@@ -169,6 +169,7 @@ class OrderViewSet(viewsets.ModelViewSet):
 - 参数 Schema 优先取 `@ai_tool(serializer=...)` 或 `parameters=...`，否则对方法签名推导；写操作走现有 `PendingAction` 确认，标准 update / partial_update / destroy 自动带 DRF 记录基线 guard。
 - `permission_classes`、对象级权限、`get_queryset()`、Serializer 校验和 Response 都由适配器复用。方法签名里除 `request` 外的参数按 URL kwargs 传入；query / body 参数请在 `@ai_tool` 里用 `parameters` 或 `serializer` 声明。
 - 给用户看的参数名不要用内部键：DRF 路径参数会按模型 / `data_target` 自动生成标题（例如 `pk` →「变更单编号」）；Serializer 字段请写中文 `label`，也可用 `@ai_tool(labels={"pk": "成员编号"})` 覆盖确认卡片和工具详情中的显示名。
+- 写操作确认卡片会展示业务对象摘要：ViewSet 目标自动给出对象标题和 `str(obj)`；APIView 写操作或需要更多业务上下文时，用 `@ai_tool(preview_fields=("title", "device", "status", "commands"))` 明确展示标题、设备、状态、命令等字段。敏感字段自动跳过；预览只做展示，权限仍由 `permission_classes` / `check` 决定。
 
 ## 包结构
 

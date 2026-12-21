@@ -89,6 +89,7 @@ export function useChat(cfg) {
           toolName: data.tool_name,
           args: data.args || {},
           fields: data.fields || [],
+          context: data.context || null,
           risk: data.risk,
         }
         const tool = findTool(data.call_id)

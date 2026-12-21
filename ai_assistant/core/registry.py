@@ -29,6 +29,7 @@ class ToolSpec:
     data_target: str = ""          # 数据对象标识（如 assets.ipaddress），供合规策略匹配
     model_admin: Any = None        # 关联的 ModelAdmin，仅 admin 工具
     guard: Any = None              # 可选：写操作基线采集/确认前重算钩子
+    preview: Any = None            # 可选：写操作确认卡片的对象摘要 callable(user, args) -> dict|None
 
     def __post_init__(self) -> None:
         if not isinstance(self.description, str):
@@ -92,6 +93,43 @@ def parameter_fields(spec: ToolSpec) -> list[dict[str, str]]:
             entry["description"] = str(description)
         fields.append(entry)
     return fields
+
+
+def action_context(spec: ToolSpec, user, args: dict[str, Any]) -> dict[str, Any] | None:
+    """给确认卡片补充“我在确认什么对象”的上下文。
+
+    preview 只负责返回摘要；展示层只接受简单的标题/副标题/字段列表，返回值
+    会再次规整成纯文本，避免把模型对象或 JSON 数组直接塞进卡片。
+    """
+    preview = getattr(spec, "preview", None)
+    if not callable(preview):
+        return None
+    try:
+        raw = preview(user, dict(args or {}))
+    except Exception:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    fields: list[dict[str, str]] = []
+    for item in raw.get("fields") or []:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or item.get("key") or "").strip()
+        if not label:
+            continue
+        value = item.get("value")
+        if value is None:
+            value = ""
+        fields.append({
+            "key": str(item.get("key") or label),
+            "label": label,
+            "value": str(value),
+        })
+    title = str(raw.get("title") or "").strip()
+    subtitle = str(raw.get("subtitle") or "").strip()
+    if not title and not subtitle and not fields:
+        return None
+    return {"title": title, "subtitle": subtitle, "fields": fields}
 
 
 def should_confirm(kind: ToolKind, risk: RiskLevel, explicit: bool | None) -> bool:

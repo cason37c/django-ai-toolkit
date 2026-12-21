@@ -21,6 +21,7 @@ from ...core.providers import register_provider
 from ...core.registry import ToolSpec, should_confirm
 from .guards import DRFRecordActionGuard
 from .handlers import DRFViewHandler
+from .preview import build_target_preview
 from .runtime import SAFE_METHODS, permission_check
 
 logger = logging.getLogger(__name__)
@@ -432,6 +433,17 @@ def _build_standard_spec(
         (meta.data_target if meta is not None and meta.data_target else "")
         or (f"{model._meta.app_label}.{model._meta.model_name}" if model is not None else "")
     )
+    preview = None
+    if not is_query and model is not None and method_name != "create":
+        preview = build_target_preview(
+            view_class,
+            model=model,
+            lookup_kwarg=lookup_kwarg,
+            lookup_field=lookup_field,
+            action=method_name,
+            http_method=http_method,
+            meta=meta,
+        )
     return ToolSpec(
         name=(meta.name if meta is not None and meta.name else f"{prefix}_{method_name}"),
         title=(meta.title if meta is not None and meta.title else _default_title(noun, method_name)),
@@ -451,6 +463,7 @@ def _build_standard_spec(
         check=_build_check(view_class, action=method_name, http_method=http_method, meta=meta),
         data_target=data_target,
         guard=guard,
+        preview=preview,
     )
 
 
@@ -514,6 +527,31 @@ def _build_custom_spec(
     data_target = meta.data_target or (
         f"{model_for_target._meta.app_label}.{model_for_target._meta.model_name}" if model_for_target is not None else ""
     )
+    preview = None
+    if kind is ToolKind.ACTION and path_model is not None:
+        target_kwarg = next(
+            (
+                candidate
+                for candidate in (
+                    lookup_kwarg,
+                    lookup_field,
+                    "pk",
+                    getattr(path_model._meta.pk, "name", "pk"),
+                )
+                if candidate and candidate in path_names
+            ),
+            None,
+        )
+        if target_kwarg:
+            preview = build_target_preview(
+                view_class,
+                model=path_model,
+                lookup_kwarg=target_kwarg,
+                lookup_field=lookup_field if target_kwarg == lookup_kwarg else target_kwarg,
+                action=method_name,
+                http_method=http_method,
+                meta=meta,
+            )
     return ToolSpec(
         name=meta.name or f"{prefix}_{method_name}",
         title=meta.title,
@@ -539,6 +577,7 @@ def _build_custom_spec(
         check=_build_check(view_class, action=method_name, http_method=http_method, meta=meta),
         data_target=data_target,
         guard=meta.guard,
+        preview=preview,
     )
 
 

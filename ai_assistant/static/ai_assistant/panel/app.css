@@ -354,6 +354,39 @@ html[data-theme="dark"] .aia-shell {
   color: var(--aia-muted);
 }
 
+.aia-action__context {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid var(--aia-border);
+}
+
+.aia-action__target {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--aia-text, #111827);
+}
+
+.aia-action__subtitle {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--aia-muted);
+  word-break: break-word;
+}
+
+.aia-action__context-fields {
+  margin-top: 6px;
+  margin-bottom: 0;
+}
+
+.aia-action__context-fields th,
+.aia-action__context-fields td {
+  padding: 3px 4px;
+  font-size: 11.5px;
+}
+
 .aia-action__args {
   width: 100%;
   border-collapse: collapse;

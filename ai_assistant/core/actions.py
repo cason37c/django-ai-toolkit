@@ -16,7 +16,7 @@ from .errors import ToolError
 from .executor import ToolContext, build_request, execute
 from .log import get_logger, log_event, reset_source, set_source
 from .providers import find_tool
-from .registry import parameter_fields
+from .registry import action_context, parameter_fields
 
 log = get_logger("actions")
 
@@ -40,6 +40,7 @@ def _action_payload(action: PendingAction, spec) -> dict:
         "title": action.title,
         "args": action.args,
         "fields": parameter_fields(spec),
+        "context": action_context(spec, action.user, action.args),
         "risk": action.risk,
         "expires_at": action.expires_at.isoformat(),
         "rebased": True,

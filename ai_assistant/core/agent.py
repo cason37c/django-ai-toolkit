@@ -22,7 +22,7 @@ from .discovery import META_TOOL_NAMES, drain_activated, set_pool
 from .llm import LLMError, LLMNotConfigured, stream_chat
 from .log import current_trace, get_logger, log_event
 from ..models import Conversation, Message, PendingAction
-from .registry import group_by_module, parameter_fields, render_catalog_text
+from .registry import action_context, group_by_module, parameter_fields, render_catalog_text
 
 logger = logging.getLogger(__name__)
 log = get_logger("agent")
@@ -541,6 +541,7 @@ def _handle_tool_calls(
                 "title": spec.title,
                 "args": args,
                 "fields": parameter_fields(spec),
+                "context": action_context(spec, user, args),
                 "risk": spec.risk.value,
                 "expires_at": pending.expires_at.isoformat(),
             }

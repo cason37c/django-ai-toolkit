@@ -67,6 +67,7 @@ class AIToolMeta:
     view: str = ""
     labels: dict[str, str] = field(default_factory=dict)
     check: Any = None
+    preview_fields: tuple[str, ...] = field(default_factory=tuple)
 
 
 def _looks_like_drf_method(func: Callable) -> bool:
@@ -100,6 +101,7 @@ def ai_tool(
     data_target: str = "",
     view: str = "",
     labels: dict[str, str] | None = None,
+    preview_fields: tuple[str, ...] | list[str] = (),
     confirm: bool | None = None,
     name: str | None = None,
     enabled: bool = True,
@@ -153,6 +155,7 @@ def ai_tool(
             view=view,
             labels=labels or {},
             check=check,
+            preview_fields=tuple(preview_fields or ()),
         )
         return func
 
