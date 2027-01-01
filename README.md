@@ -560,3 +560,13 @@ cd frontend && npm install && npm run smoke && npm run smoke:spa
 - DRF 适配要求显式 `register_drf_view()`，不会自动扫描 URLconf；认证由宿主完成，适配层复用 `permission_classes` 和对象级权限，但不运行 authentication、throttling、version negotiation。
 - DRF 方法签名里的额外参数按 URL kwargs 传入；query/body 参数用 `@ai_tool(parameters=...)` 或 `serializer=...` 声明。返回流式或文件 Response 的 View 不能作为工具结果。
 - DRF 标准 `update` / `partial_update` / `destroy` 自动带目标记录基线 guard；自定义 `@action` 的并发保护需要通过 `@ai_tool(guard=...)` 显式提供。
+
+## 可选的 OpenAI SDK 客户端
+
+默认使用 HTTPX。用 \`pip install "django-ai-toolkit[openai]"\` 安装 SDK 2.x，在应用里设置
+
+\`\`\`python
+AI_ASSISTANT["LLM_PROVIDER"] = "openai"
+\`\`\`
+
+切回 \`"httpx"\` 即可恢复默认实现。两种客户端使用原有的模型名、密钥与 Chat Completions 地址，支持兼容服务。工具授权和确认仍由 Toolkit 处理。SDK 自带的重试已关闭，由 Toolkit 统一控制。自定义适配器可实现 Provider.stream 上下文管理器，返回流式响应字典迭代器。
