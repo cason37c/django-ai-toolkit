@@ -16,6 +16,7 @@ def invalidate_cache() -> None:
     _CACHE.clear()
 
 DEFAULTS = {
+    "LLM_PROVIDER": "httpx",
     "LLM_BASE_URL": "https://api.deepseek.com",
     "LLM_API_KEY": "",
     "LLM_MODEL": "deepseek-flash",

@@ -1,6 +1,6 @@
 """OpenAI 兼容的流式 LLM 客户端。
 
-不依赖 openai SDK：只需要 /chat/completions 一个接口，httpx 足够，
+默认 HTTPX，可选 OpenAI SDK，
 也方便接 DeepSeek / 通义 / vLLM / Ollama 等任意兼容端点。
 
 重试语义与 OpenAI SDK 对齐：
@@ -10,7 +10,6 @@
 """
 from __future__ import annotations
 
-import json
 import logging
 import random
 import time
@@ -18,6 +17,7 @@ from typing import Any, Generator
 
 import httpx
 
+from .llm_providers import ProviderStatus, resolve
 from ..conf import ai_settings
 from .log import get_logger, log_event
 
@@ -40,23 +40,6 @@ class LLMNotConfigured(LLMError):
             "llm_not_configured",
             "未配置模型：请设置环境变量 AI_LLM_API_KEY（以及可选的 AI_LLM_BASE_URL / AI_LLM_MODEL）。",
         )
-
-
-class _RetryableStatus(Exception):
-    def __init__(self, status: int, body: str):
-        super().__init__(f"{status}: {body}")
-        self.status = status
-        self.body = body
-
-
-def _headers() -> dict[str, str]:
-    cfg = ai_settings()
-    if not cfg["LLM_API_KEY"]:
-        raise LLMNotConfigured()
-    return {
-        "Authorization": f"Bearer {cfg['LLM_API_KEY']}",
-        "Content-Type": "application/json",
-    }
 
 
 def _sleep_before_retry(attempt: int, backoff: float, reason: str, status: int | None = None) -> None:
@@ -131,42 +114,12 @@ def stream_chat(
 
     while True:
         try:
-            with httpx.stream(
-                "POST",
-                url,
-                headers=_headers(),
-                json=payload,
-                timeout=cfg["LLM_TIMEOUT"],
-            ) as response:
-                if response.status_code >= 400:
-                    body = response.read().decode("utf-8", "ignore")[:800]
-                    if response.status_code in RETRYABLE_STATUS and attempt < max_retries:
-                        raise _RetryableStatus(response.status_code, body)
-                    log_event(
-                        log,
-                        "llm.http_error",
-                        level=logging.ERROR,
-                        status=response.status_code,
-                        body=body,
-                    )
-                    raise LLMError(
-                        "llm_http_error", f"模型接口返回 {response.status_code}：{body}"
-                    )
-
-                for line in response.iter_lines():
-                    if not line:
-                        continue
-                    if line.startswith("data:"):
-                        data = line[5:].strip()
-                    else:
-                        data = line.strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
+            if not cfg.get("LLM_API_KEY"):
+                raise LLMNotConfigured()
+            provider = resolve(cfg.get("LLM_PROVIDER", "httpx"))
+            with provider.stream(base_url=cfg["LLM_BASE_URL"], api_key=cfg["LLM_API_KEY"],
+                                 payload=payload, timeout=cfg["LLM_TIMEOUT"]) as chunks:
+                for chunk in chunks:
                     choices = chunk.get("choices") or []
                     if not choices:
                         continue
@@ -197,7 +150,10 @@ def stream_chat(
                             slot["arguments"] += function["arguments"]
             break
 
-        except _RetryableStatus as exc:
+        except ProviderStatus as exc:
+            if emitted or exc.status not in RETRYABLE_STATUS or attempt >= max_retries:
+                log_event(log, "llm.http_error", level=logging.ERROR, status=exc.status)
+                raise LLMError("llm_http_error", f"模型接口返回 {exc.status}") from exc
             attempt += 1
             _sleep_before_retry(attempt, backoff, "http_status", exc.status)
             content_parts.clear()

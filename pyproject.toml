@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "django-ai-toolkit"
-version = "0.2.12"
+version = "0.2.13"
 description = "通用 Django AI 助手：把项目能力变成 LLM 可调用的工具，自带确认流、生成式 UI 与全链路日志"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,6 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+openai = ["openai>=2,<3"]
 # 业务端用 JWT 登录时需要（只做后台面板可以不装）
 api = ["djangorestframework-simplejwt>=5.5"]
 # 后台主题（可选）
@@ -28,6 +29,7 @@ demo = [
 ]
 # 本地开发（示例项目 + 打包工具）
 dev = [
+    "openai>=2,<3",
     "django-unfold>=0.81",
     "whitenoise>=6.6",
     "djangorestframework-simplejwt>=5.5",
