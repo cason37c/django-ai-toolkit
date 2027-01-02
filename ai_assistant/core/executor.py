@@ -5,6 +5,7 @@ request 的逻辑（get_queryset 的按用户过滤、get_form、save_model、�
 """
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import time
@@ -12,6 +13,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
 
+from asgiref.sync import async_to_sync
 from django.contrib.messages.storage.base import BaseStorage
 from django.db import transaction
 
@@ -112,6 +114,10 @@ def _summarize(spec: ToolSpec, payload: dict) -> str:
     return "执行完成"
 
 
+async def _await_result(value):
+    return await value
+
+
 def execute(
     spec: ToolSpec,
     args: dict,
@@ -150,6 +156,10 @@ def execute(
         # 独立的保存点允许数据库写操作失败后仍记录动作结果和审计。
         with transaction.atomic() if spec.kind is ToolKind.ACTION else nullcontext():
             result = spec.handler(context)
+            if inspect.isawaitable(result):
+                # Keep the transaction on this thread; thread-sensitive ORM calls
+                # inside the coroutine return to it via CurrentThreadExecutor.
+                result = async_to_sync(_await_result)(result)
         payload = result if isinstance(result, dict) else {"ok": True, "data": result}
         if "ok" not in payload:
             payload["ok"] = True

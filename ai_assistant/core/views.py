@@ -1,10 +1,13 @@
 """DRF 接口：JWT 颁发、流式对话、确认/拒绝、能力目录、会话历史。"""
 from __future__ import annotations
 
+import contextvars
 import json
 import time
 from datetime import timedelta
 
+from asgiref.sync import sync_to_async
+from django.core.handlers.asgi import ASGIRequest
 from django.db import close_old_connections
 from django.http import Http404, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
@@ -40,7 +43,32 @@ ACCESS_TOKEN_MINUTES = 60
 
 
 # ---------------------------------------------------------------------------
-def _sse(generator, trace_id: str | None = None) -> StreamingHttpResponse:
+class _AsyncEvents:
+    """Pull one event per ASGI send, with no unbounded producer queue."""
+
+    def __init__(self, iterator):
+        self.iterator = iterator
+        # Each sync_to_async call otherwise gets a fresh Context, invalidating
+        # generator-owned ContextVar tokens when they are reset at stream end.
+        self.context = contextvars.copy_context()
+
+    def close(self):
+        # Django also calls this on response.close() after a disconnect.
+        self.context.run(self.iterator.close)
+
+    async def __aiter__(self):
+        advance = sync_to_async(self.context.run, thread_sensitive=True)
+        try:
+            while True:
+                event = await advance(next, self.iterator, None)
+                if event is None:
+                    return
+                yield event
+        finally:
+            await sync_to_async(self.close, thread_sensitive=True)()
+
+
+def _sse(generator, trace_id: str | None = None, *, asgi=False) -> StreamingHttpResponse:
     trace_id = trace_id or current_trace() or new_trace_id()
 
     def stream():
@@ -71,10 +99,20 @@ def _sse(generator, trace_id: str | None = None) -> StreamingHttpResponse:
                 events=events,
                 elapsed_ms=int((time.monotonic() - started) * 1000),
             )
-            close_old_connections()
-            reset_trace(token)
+            try:
+                close = getattr(generator, "close", None)
+                if close is not None:
+                    close()
+            finally:
+                try:
+                    close_old_connections()
+                finally:
+                    reset_trace(token)
 
-    response = StreamingHttpResponse(stream(), content_type="text/event-stream")
+    events = stream()
+    response = StreamingHttpResponse(
+        _AsyncEvents(events) if asgi else events, content_type="text/event-stream"
+    )
     response["Cache-Control"] = "no-cache, no-transform"
     response["X-Accel-Buffering"] = "no"
     response["X-Trace-Id"] = trace_id
@@ -195,7 +233,8 @@ class ChatView(AIViewMixin, APIView):
             page_context=page_context,
             surface=getattr(request, "ai_surface", "admin"),
         )
-        return _sse(generator, getattr(request, "trace_id", None))
+        return _sse(generator, getattr(request, "trace_id", None),
+                    asgi=isinstance(getattr(request, "_request", request), ASGIRequest))
 
 
 class PendingActionView(AIViewMixin, APIView):
@@ -220,7 +259,8 @@ class PendingActionView(AIViewMixin, APIView):
                             status=status.HTTP_409_CONFLICT)
 
         generator = agent.stream_after_action(decision, request.user)
-        return _sse(generator, getattr(request, "trace_id", None))
+        return _sse(generator, getattr(request, "trace_id", None),
+                    asgi=isinstance(getattr(request, "_request", request), ASGIRequest))
 
 
 class PendingActionDetailView(AIViewMixin, APIView):
